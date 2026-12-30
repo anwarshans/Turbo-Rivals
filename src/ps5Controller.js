@@ -2,8 +2,8 @@
  * Full-Screen PlayStation 5 DualSense Wireless Controller UI.
  * Supports both ultra-fast standalone boot (?ps5=CODE) and launching from the showroom.
  */
-import { PS5ControllerLink, normalizeRoomCode } from './ps5Network.js?v=36';
-import { renderCarPreviewSvg } from './carPreviewSvg.js?v=36';
+import { PS5ControllerLink, normalizeRoomCode } from './ps5Network.js?v=39';
+import { renderCarPreviewSvg } from './carPreviewSvg.js?v=39';
 
 const NAME_STORAGE_KEY = 'vale_ps5_ctrl_name_v1';
 const STEER_STORAGE_KEY = 'vale_ps5_steer_v1';
@@ -180,7 +180,7 @@ export class PS5ControllerUI {
     };
     this.link.onTransportChange = (transport, rtt) => {
       if (!this.linkBadge) return;
-      const modeLbl = transport === 'p2p' ? 'P2P' : 'RELAY';
+      const modeLbl = transport === 'p2p' ? 'P2P' : (transport === 'reconnecting' ? 'RECONN' : 'RELAY');
       this.linkBadge.textContent = rtt ? `${this.link.code} · ${modeLbl} · ${rtt}ms` : `${this.link.code} · ${modeLbl}`;
       this.linkBadge.classList.toggle('p2p', transport === 'p2p');
     };
@@ -195,8 +195,12 @@ export class PS5ControllerUI {
       this._releaseWakeLock();
       this._zeroInputs();
       this.tiltEnabled = false;
+      this.hostState.state = 'menu';
       if (this.btnConnect) this.btnConnect.disabled = false;
-      if (this.padView) this.padView.classList.add('hidden');
+      if (this.padView) {
+        this.padView.classList.remove('lobby-mode', 'kb-mode');
+        this.padView.classList.add('hidden');
+      }
       if (this.joinView) this.joinView.classList.remove('hidden');
       this._setJoinStatus(reason || 'Disconnected from Host.', true);
     };
@@ -480,7 +484,7 @@ export class PS5ControllerUI {
     const isLobby = st === 'menu' || st === 'showoff';
     const isRace = st === 'racing' || st === 'countdown';
 
-    // One-shot actions (ignore key repeat)
+    // One-shot actions (ignore key repeat; preventDefault on Enter/Space prevents double-click on focused button!)
     if (!e.repeat) {
       if (isLobby) {
         if (code === 'KeyF') {
@@ -527,17 +531,20 @@ export class PS5ControllerUI {
           return;
         }
         if (code === 'Enter' || code === 'Space') {
+          e.preventDefault();
           this.link.sendAction('ready');
           this._pulseKbBadge('ready', 260);
           return;
         }
       } else if (st === 'paused') {
         if (code === 'Enter' || code === 'Escape' || code === 'KeyP') {
+          e.preventDefault();
           this.link.sendAction('pause');
           return;
         }
       } else if (st === 'finished') {
         if (code === 'Enter') {
+          e.preventDefault();
           this.link.sendAction('start');
           return;
         }
@@ -657,6 +664,11 @@ export class PS5ControllerUI {
 
   _updateTouchpadView() {
     const st = this.hostState.state || 'menu';
+    if (this._lastTouchpadState !== st) {
+      this._lastTouchpadState = st;
+      this.keysHeld.clear();
+      this._zeroInputs();
+    }
     const isLobby = st === 'menu' || st === 'showoff';
     this.padView?.classList.toggle('lobby-mode', isLobby);
     this.tpMenu?.classList.toggle('hidden', !isLobby);

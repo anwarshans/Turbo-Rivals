@@ -273,12 +273,13 @@ export class SplitScreenPostProcess {
           }
           col += (bloom * 0.25) * 0.36;
 
-          // 5. Tone mapping & crisp motorsport color grade
-          col = acesFilm(col * 1.44);
+          // 5. Tone mapping & crisp motorsport filmic S-curve color grade
+          col = acesFilm(col * 1.48);
+          col = mix(col, smoothstep(vec3(0.0), vec3(1.0), col), 0.14);
           // Subtle warm-highlight / cool-shadow split tone
           float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-          col = mix(col, col * vec3(0.98, 1.0, 1.03), (1.0 - luma) * 0.08);
-          col = mix(col, col * vec3(1.04, 1.01, 0.97), luma * 0.10);
+          col = mix(col, col * vec3(0.96, 0.99, 1.04), (1.0 - luma) * 0.10);
+          col = mix(col, col * vec3(1.05, 1.01, 0.96), luma * 0.10);
 
           // Cinema-grade edge turbo sheen when boost is firing
           vec2 vigUv = (vUv - 0.5) * vec2(1.0, 1.06);

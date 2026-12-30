@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=36" />
+  <link rel="stylesheet" href="./styles.css?v=39" />
   <script type="importmap">
     {
       "imports": {
@@ -700,12 +700,22 @@
             </div>
           </div>
 
-          <div class="sr-opt-row multi-only" id="split-opt-group">
+          <div class="sr-opt-row split-2p-only" id="split-opt-group">
             <span class="opt-label">SPLIT</span>
             <div class="seg-btns" id="start-split-btns">
               <button data-split="vertical" class="active">Side</button>
               <button data-split="horizontal">Top</button>
             </div>
+          </div>
+
+          <div class="sr-opt-row quad-only hidden" id="layout-info-group">
+            <span class="opt-label">LAYOUT</span>
+            <span id="layout-mode-pill" class="sr-info-pill">2×2 QUAD</span>
+          </div>
+
+          <div class="sr-opt-row" id="player-setting-note-row">
+            <span class="opt-label">SETUP</span>
+            <span id="setup-player-note" class="sr-info-pill accent">2P SPLIT / PS5</span>
           </div>
 
           <div class="sr-opt-row ai-only hidden" id="ai-diff-group">
@@ -743,7 +753,11 @@
       </div>
       <div class="sr-orbit-hint">DRAG TO ORBIT · SCROLL TO ZOOM · T RESET CAR · P PAUSE</div>
       <div class="sr-bottom-row sr-interactive">
-        <div id="car-carousel" class="sr-carousel" aria-label="Select Vehicle"></div>
+        <div class="sr-gallery-wrap">
+          <button id="btn-gallery-prev" class="gallery-nav-btn" type="button" aria-label="Scroll cars left">‹</button>
+          <div id="car-carousel" class="sr-carousel" aria-label="Select Vehicle"></div>
+          <button id="btn-gallery-next" class="gallery-nav-btn" type="button" aria-label="Scroll cars right">›</button>
+        </div>
         <div class="sr-launch">
           <div id="setup-summary" class="setup-summary">2P Split · Coastal Road · Sunny · 3 Laps</div>
           <button id="btn-start" class="btn-launch">
@@ -1298,6 +1312,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/boot.js?v=36"></script>
+  <script type="module" src="./src/boot.js?v=39"></script>
 </body>
 </html>

@@ -266,7 +266,7 @@ class MqttWsClient {
     this._clearPing();
     this._pingTimer = setInterval(() => {
       if (this.connected && this.ws && this.ws.readyState === WebSocket.OPEN) {
-        try { this.ws.send(new Uint8Array([0xc0, 0x00])); } catch {}
+        try { this.ws.send(new Uint8Array([0xc0, 0x00])); } catch { }
       }
     }, 20000);
   }
@@ -294,7 +294,7 @@ class MqttWsClient {
     const topicBytes = encodeMqttString(topic);
     const qosByte = new Uint8Array([0x00]); // QoS 0
     const pkt = buildPacket(0x82, [pidBytes, topicBytes, qosByte]);
-    try { this.ws.send(pkt); } catch {}
+    try { this.ws.send(pkt); } catch { }
   }
 
   subscribe(topic) {
@@ -324,7 +324,7 @@ class MqttWsClient {
       try {
         if (ws.readyState === WebSocket.OPEN) ws.send(new Uint8Array([0xe0, 0x00]));
         ws.close();
-      } catch {}
+      } catch { }
     }
   }
 
@@ -446,32 +446,36 @@ export class PS5Host {
       this.bc.onmessage = (ev) => {
         if (typeof ev.data === 'string') this._handleRawMessage(ev.data, 'relay');
       };
-    } catch {}
+    } catch { }
   }
 
   _sendSignal(msg) {
-    const wrapped = { ...msg, from: this.cid };
+    const wrapped = { ...msg, from: this.cid, id: msg.id || randomId('hs') };
     const raw = JSON.stringify(wrapped);
     if (this.mqtt && this.mqtt.connected) this.mqtt.publish(this._topicOut, raw);
     if (this.bc) {
-      try { this.bc.postMessage(raw); } catch {}
+      try { this.bc.postMessage(raw); } catch { }
     }
   }
 
   _sendToSlot(slotIdx, msg, allowRelay = true) {
     const slot = this.slots[slotIdx];
     if (!slot) return;
-    const raw = JSON.stringify({ ...msg, to: slot.cid, from: this.cid });
+    const raw = JSON.stringify({ ...msg, id: msg.id || randomId('ht'), to: slot.cid, from: this.cid });
     if (slot.dc && slot.dc.readyState === 'open') {
       try {
         slot.dc.send(raw);
         return;
-      } catch {}
+      } catch {
+        // Fall through to relay if DataChannel send fails
+        slot.transport = 'relay';
+        this._emitSlots();
+      }
     }
     if (allowRelay) {
       if (this.mqtt && this.mqtt.connected) this.mqtt.publish(this._topicOut, raw);
       if (this.bc) {
-        try { this.bc.postMessage(raw); } catch {}
+        try { this.bc.postMessage(raw); } catch { }
       }
     }
   }
@@ -494,6 +498,12 @@ export class PS5Host {
     if (slotIdx === -1) return;
     const slot = this.slots[slotIdx];
     slot.lastSeen = now;
+
+    // Always promote slot transport to 'p2p' when ANY packet arrives over WebRTC DataChannel
+    if (via === 'p2p' && slot.transport !== 'p2p') {
+      slot.transport = 'p2p';
+      this._emitSlots();
+    }
 
     if (msg.t === 'in') {
       if (this.onInput) {
@@ -526,9 +536,6 @@ export class PS5Host {
       this._handleRtcIce(slot, msg.cand);
     } else if (msg.t === 'bye') {
       this._dropSlot(slotIdx);
-    } else if (via === 'p2p' && slot.transport !== 'p2p') {
-      slot.transport = 'p2p';
-      this._emitSlots();
     }
   }
 
@@ -541,6 +548,9 @@ export class PS5Host {
         this._sendToSlot(i, { t: 'kicked' });
         this._closeSlotRtc(this.slots[i]);
         this.slots[i] = null;
+        if (this.onInput) {
+          this.onInput(i, { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false, lookBack: false });
+        }
         changed = true;
       }
     }
@@ -560,7 +570,7 @@ export class PS5Host {
     }
 
     if (slotIdx === -1 || slotIdx >= cap) {
-      this._sendSignal({ t: 'full', to: msg.from });
+      this._sendSignal({ t: 'full', to: msg.from, max: cap });
       return;
     }
 
@@ -583,12 +593,19 @@ export class PS5Host {
     } else {
       existing.name = cleanName;
       existing.lastSeen = now;
+      // Recover WebRTC P2P cleanly if controller retried after a network hiccup
+      const pcState = existing.pc?.connectionState;
+      if (!existing.pc || pcState === 'failed' || pcState === 'disconnected' || pcState === 'closed') {
+        existing.transport = 'relay';
+        this._startWebRTC(slotIdx);
+      }
       this._emitSlots();
     }
 
     this._sendToSlot(slotIdx, {
       t: 'welcome',
       slot: slotIdx,
+      max: cap,
       name: cleanName,
       code: this.code,
       state: this._lastStatePayload,
@@ -612,7 +629,7 @@ export class PS5Host {
     this.slots[targetIdx] = slot;
     this.slots[fromIdx] = null;
     if (this.onInput) this.onInput(fromIdx, { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false, lookBack: false });
-    this._sendToSlot(targetIdx, { t: 'welcome', slot: targetIdx, name: slot.name, code: this.code, state: this._lastStatePayload });
+    this._sendToSlot(targetIdx, { t: 'welcome', slot: targetIdx, max: cap, name: slot.name, code: this.code, state: this._lastStatePayload, id: randomId('sw') });
     this._emitSlots();
   }
 
@@ -654,11 +671,27 @@ export class PS5Host {
         this._sendSignal({ t: 'rtc_ice', to: slot.cid, cand: ev.candidate });
       }
     };
+    const fallbackToRelay = () => {
+      if (this.slots[slotIdx] !== slot) return;
+      if (slot.dc) {
+        try { slot.dc.onopen = slot.dc.onmessage = slot.dc.onclose = null; slot.dc.close(); } catch {}
+        slot.dc = null;
+      }
+      if (slot.transport !== 'relay') {
+        slot.transport = 'relay';
+        this._emitSlots();
+      }
+    };
     pc.onconnectionstatechange = () => {
       if (this.slots[slotIdx] !== slot) return;
       if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected' || pc.connectionState === 'closed') {
-        slot.transport = 'relay';
-        this._emitSlots();
+        fallbackToRelay();
+      }
+    };
+    pc.oniceconnectionstatechange = () => {
+      if (this.slots[slotIdx] !== slot) return;
+      if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'closed') {
+        fallbackToRelay();
       }
     };
 
@@ -667,7 +700,7 @@ export class PS5Host {
       if (this.slots[slotIdx] !== slot || !this.active) return;
       await pc.setLocalDescription(offer);
       this._sendSignal({ t: 'rtc_offer', to: slot.cid, sdp: pc.localDescription });
-    } catch {}
+    } catch { }
   }
 
   async _handleRtcAnswer(slot, sdp) {
@@ -676,9 +709,9 @@ export class PS5Host {
       await slot.pc.setRemoteDescription(sdp);
       slot.remoteDescSet = true;
       for (const c of slot.iceQueue.splice(0)) {
-        try { await slot.pc.addIceCandidate(c); } catch {}
+        try { await slot.pc.addIceCandidate(c); } catch { }
       }
-    } catch {}
+    } catch { }
   }
 
   async _handleRtcIce(slot, cand) {
@@ -687,17 +720,17 @@ export class PS5Host {
       slot.iceQueue.push(cand);
       return;
     }
-    try { await slot.pc.addIceCandidate(cand); } catch {}
+    try { await slot.pc.addIceCandidate(cand); } catch { }
   }
 
   _closeSlotRtc(slot) {
     if (!slot) return;
     if (slot.dc) {
-      try { slot.dc.onopen = slot.dc.onmessage = slot.dc.onclose = null; slot.dc.close(); } catch {}
+      try { slot.dc.onopen = slot.dc.onmessage = slot.dc.onclose = null; slot.dc.close(); } catch { }
       slot.dc = null;
     }
     if (slot.pc) {
-      try { slot.pc.onicecandidate = slot.pc.onconnectionstatechange = null; slot.pc.close(); } catch {}
+      try { slot.pc.onicecandidate = slot.pc.onconnectionstatechange = null; slot.pc.close(); } catch { }
       slot.pc = null;
     }
   }
@@ -795,7 +828,7 @@ export class PS5Host {
       this.mqtt = null;
     }
     if (this.bc) {
-      try { this.bc.close(); } catch {}
+      try { this.bc.close(); } catch { }
       this.bc = null;
     }
     this._setStatus('idle');
@@ -860,6 +893,12 @@ export class PS5ControllerLink {
     const client = new MqttWsClient(MQTT_BROKERS[brokerIdx], randomId('trc'));
     this.mqtt = client;
     client.onMessage = (_topic, payload) => this._handleRawMessage(payload, 'relay');
+    client.onStatus = (st) => {
+      if (!this.active) return;
+      if (this.onTransportChange && this.transport === 'relay') {
+        this.onTransportChange(st === 'reconnecting' ? 'reconnecting' : 'relay', this.rtt);
+      }
+    };
 
     // Attempt broker connect in background while still sending BroadcastChannel hello immediately
     let mqttOk = false;
@@ -887,7 +926,7 @@ export class PS5ControllerLink {
       this.bc.onmessage = (ev) => {
         if (typeof ev.data === 'string') this._handleRawMessage(ev.data, 'relay');
       };
-    } catch {}
+    } catch { }
   }
 
   _performHandshake(timeoutMs) {
@@ -922,7 +961,7 @@ export class PS5ControllerLink {
     const raw = JSON.stringify({ ...msg, from: this.cid, id: randomId('sg') });
     if (this.mqtt && this.mqtt.connected) this.mqtt.publish(this._topicOut, raw);
     if (this.bc) {
-      try { this.bc.postMessage(raw); } catch {}
+      try { this.bc.postMessage(raw); } catch { }
     }
   }
 
@@ -932,11 +971,14 @@ export class PS5ControllerLink {
       try {
         this.dc.send(raw);
         return;
-      } catch {}
+      } catch {
+        this.transport = 'relay';
+        if (this.onTransportChange) this.onTransportChange('relay', this.rtt);
+      }
     }
     if (this.mqtt && this.mqtt.connected) this.mqtt.publish(this._topicOut, raw);
     if (this.bc) {
-      try { this.bc.postMessage(raw); } catch {}
+      try { this.bc.postMessage(raw); } catch { }
     }
   }
 
@@ -954,16 +996,16 @@ export class PS5ControllerLink {
       if (this._welcomeWaiter) {
         const w = this._welcomeWaiter;
         this._welcomeWaiter = null;
-        w(null, { slot: msg.slot, name: msg.name, code: msg.code, state: msg.state });
+        w(null, { slot: msg.slot, max: msg.max || MAX_SLOTS, name: msg.name, code: msg.code, state: msg.state });
       }
-      if (this.onWelcome) this.onWelcome({ slot: msg.slot, name: msg.name, code: msg.code, state: msg.state });
-      if (msg.state && this.onState) this.onState(msg.state);
+      if (this.onWelcome) this.onWelcome({ slot: msg.slot, max: msg.max || MAX_SLOTS, name: msg.name, code: msg.code, state: msg.state });
       if (this.onTransportChange) this.onTransportChange(this.transport, this.rtt);
     } else if (msg.t === 'full') {
+      const cap = msg.max || MAX_SLOTS;
       if (this._welcomeWaiter) {
         const w = this._welcomeWaiter;
         this._welcomeWaiter = null;
-        w(new Error('All 4 controller slots (P1–P4) are full'));
+        w(new Error(`All ${cap} controller slots (P1–P${cap}) are full`));
       }
       this.disconnect(true);
     } else if (msg.t === 'tel') {
@@ -1025,6 +1067,26 @@ export class PS5ControllerLink {
       };
     };
 
+    const fallbackToRelay = () => {
+      if (this.dc) {
+        try { this.dc.onopen = this.dc.onmessage = this.dc.onclose = null; this.dc.close(); } catch {}
+        this.dc = null;
+      }
+      if (this.transport !== 'relay') {
+        this.transport = 'relay';
+        if (this.onTransportChange) this.onTransportChange('relay', this.rtt);
+      }
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected' || pc.connectionState === 'closed') {
+        fallbackToRelay();
+      }
+    };
+    pc.oniceconnectionstatechange = () => {
+      if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'closed') {
+        fallbackToRelay();
+      }
+    };
     pc.onicecandidate = (ev) => {
       if (ev.candidate && this.active) {
         this._sendSignal({ t: 'rtc_ice', cand: ev.candidate });
@@ -1035,12 +1097,12 @@ export class PS5ControllerLink {
       await pc.setRemoteDescription(sdp);
       this.remoteDescSet = true;
       for (const c of this.iceQueue.splice(0)) {
-        try { await pc.addIceCandidate(c); } catch {}
+        try { await pc.addIceCandidate(c); } catch { }
       }
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       this._sendSignal({ t: 'rtc_answer', sdp: pc.localDescription });
-    } catch {}
+    } catch { }
   }
 
   async _handleRtcIce(cand) {
@@ -1049,16 +1111,16 @@ export class PS5ControllerLink {
       this.iceQueue.push(cand);
       return;
     }
-    try { await this.pc.addIceCandidate(cand); } catch {}
+    try { await this.pc.addIceCandidate(cand); } catch { }
   }
 
   _closeRtc() {
     if (this.dc) {
-      try { this.dc.onopen = this.dc.onmessage = this.dc.onclose = null; this.dc.close(); } catch {}
+      try { this.dc.onopen = this.dc.onmessage = this.dc.onclose = null; this.dc.close(); } catch { }
       this.dc = null;
     }
     if (this.pc) {
-      try { this.pc.ondatachannel = this.pc.onicecandidate = null; this.pc.close(); } catch {}
+      try { this.pc.ondatachannel = this.pc.onicecandidate = null; this.pc.close(); } catch { }
       this.pc = null;
     }
   }
@@ -1088,7 +1150,7 @@ export class PS5ControllerLink {
 
     const discreteKey = `${this._latestInput.hb}${this._latestInput.tb}${this._latestInput.lb}${this._latestInput.th > 0 ? 1 : 0}${this._latestInput.br > 0 ? 1 : 0}`;
     const now = performance.now();
-    const minInterval = this.transport === 'p2p' ? 20 : 35; // 50Hz P2P, ~28Hz WSS relay
+    const minInterval = this.transport === 'p2p' ? 16 : 30; // 60Hz P2P, ~33Hz WSS relay
 
     if (discreteKey !== this._lastDiscreteKey || now - this._lastInputSentAt >= minInterval) {
       this._lastDiscreteKey = discreteKey;
@@ -1102,6 +1164,10 @@ export class PS5ControllerLink {
   }
 
   _flushInput() {
+    if (this._pendingInputTimer) {
+      clearTimeout(this._pendingInputTimer);
+      this._pendingInputTimer = null;
+    }
     if (!this.active || this.assignedSlot === null) return;
     this._lastInputSentAt = performance.now();
     this._sendPacket({ t: 'in', ...this._latestInput });
@@ -1115,7 +1181,7 @@ export class PS5ControllerLink {
   disconnect(silent = false) {
     const wasActive = this.active;
     if (wasActive && !silent && this.assignedSlot !== null) {
-      try { this._sendPacket({ t: 'bye' }); } catch {}
+      try { this._sendPacket({ t: 'bye' }); } catch { }
     }
     this.active = false;
     this.assignedSlot = null;
@@ -1125,6 +1191,6 @@ export class PS5ControllerLink {
     if (this._pendingInputTimer) { clearTimeout(this._pendingInputTimer); this._pendingInputTimer = null; }
     this._closeRtc();
     if (this.mqtt) { this.mqtt.close(); this.mqtt = null; }
-    if (this.bc) { try { this.bc.close(); } catch {} this.bc = null; }
+    if (this.bc) { try { this.bc.close(); } catch { } this.bc = null; }
   }
 }

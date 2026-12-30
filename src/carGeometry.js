@@ -432,6 +432,59 @@ export function createRealisticWheel({ style, radius, width, side, materials, re
       spoke.rotation.z = side * -0.22; // Deep concave dish angle
       spokeGroup.add(spoke);
     }
+  } else if (style === 'chiron') {
+    // Bugatti Chiron 10-blade directional sculpted turbine spokes
+    const bladeGeo = new THREE.BoxGeometry(0.046, rimR * 0.92, 0.036);
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 2;
+      const spoke = new THREE.Mesh(bladeGeo, rimMat);
+      spoke.position.set(spokeX, Math.cos(ang) * rimR * 0.45, Math.sin(ang) * rimR * 0.45);
+      spoke.rotation.x = ang + side * 0.14;
+      spoke.rotation.z = side * -0.18;
+      spokeGroup.add(spoke);
+    }
+  } else if (style === 'amg_gt') {
+    // Mercedes-AMG GT Black Series cross-spoke Y-mesh (8 twin-spokes = 16 blades)
+    const spGeo = new THREE.BoxGeometry(0.04, rimR * 0.92, 0.018);
+    for (let i = 0; i < 8; i++) {
+      const baseAng = (i / 8) * Math.PI * 2;
+      for (const off of [-0.11, 0.11]) {
+        const ang = baseAng + off * 0.58;
+        const spoke = new THREE.Mesh(spGeo, rimMat);
+        spoke.position.set(spokeX, Math.cos(ang) * rimR * 0.45, Math.sin(ang) * rimR * 0.45);
+        spoke.rotation.x = baseAng + off * 1.45;
+        spoke.rotation.z = side * -0.16;
+        spokeGroup.add(spoke);
+      }
+    }
+  } else if (style === 'audi_r8') {
+    // Audi R8 V10 Performance 5-double-spoke Y-milled angular forged alloy
+    const spGeo = new THREE.BoxGeometry(0.044, rimR * 0.92, 0.028);
+    for (let i = 0; i < 5; i++) {
+      const baseAng = (i / 5) * Math.PI * 2;
+      for (const off of [-0.14, 0.14]) {
+        const ang = baseAng + off * 0.65;
+        const spoke = new THREE.Mesh(spGeo, rimMat);
+        spoke.position.set(spokeX, Math.cos(ang) * rimR * 0.45, Math.sin(ang) * rimR * 0.45);
+        spoke.rotation.x = baseAng + off * 1.3;
+        spoke.rotation.z = side * -0.18;
+        spokeGroup.add(spoke);
+      }
+    }
+  } else if (style === 'mclaren_p1') {
+    // McLaren P1 GTR ultra-lightweight 5-twin-spoke hollow race wheel
+    const spGeo = new THREE.BoxGeometry(0.04, rimR * 0.92, 0.022);
+    for (let i = 0; i < 5; i++) {
+      const baseAng = (i / 5) * Math.PI * 2;
+      for (const off of [-0.085, 0.085]) {
+        const ang = baseAng + off;
+        const spoke = new THREE.Mesh(spGeo, rimMat);
+        spoke.position.set(spokeX, Math.cos(ang) * rimR * 0.45, Math.sin(ang) * rimR * 0.45);
+        spoke.rotation.x = ang;
+        spoke.rotation.z = side * -0.20;
+        spokeGroup.add(spoke);
+      }
+    }
   } else {
     // Porsche 992 Carrera S split 10-spoke machined wheel
     const spGeo = new THREE.BoxGeometry(0.042, rimR * 0.91, 0.025);

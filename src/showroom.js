@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { buildCarModel } from './car.js?v=36';
-import { loadVehicleGLB } from './modelLoader.js?v=36';
+import { buildCarModel } from './car.js?v=39';
+import { loadVehicleGLB } from './modelLoader.js?v=39';
 
 const CAMERA_PRESETS = {
   hero:  { yaw: 0.64, pitch: 0.15, dist: 5.45, yOff: 0.56, label: 'HERO' },
@@ -13,25 +13,27 @@ const PRESET_ORDER = ['hero', 'front', 'side', 'rear', 'top'];
 
 const MOOD_CONFIGS = {
   studio: {
-    bg: 0x0f131a,
-    fog: 0x0f131a,
-    fogDensity: 0.018,
-    exposure: 1.28,
-    keyColor: 0xfff6eb,
-    keyIntensity: 2.85,
-    rimColor: 0x9fd0ff,
-    rimIntensity: 1.95,
-    hemiTop: 0xe2ecfa,
-    hemiBot: 0x2c3240,
-    hemiIntensity: 1.02,
+    bg: 0x0a0d13,
+    fog: 0x0b0f17,
+    fogDensity: 0.017,
+    exposure: 1.24,
+    keyColor: 0xfff5e4,
+    keyIntensity: 3.15,
+    rimColor: 0x8cc8ff,
+    rimIntensity: 2.35,
+    hemiTop: 0xdce8fa,
+    hemiBot: 0x1c202a,
+    hemiIntensity: 0.86,
     barColor: 0xf4f8ff,
-    barOpacity: 0.95,
+    barOpacity: 0.96,
     autoLights: false,
-    floorTint: 0x2d333f,
-    ribColor: 0xd8e8ff,
-    ribOpacity: 0.42,
+    floorTint: 0x222732,
+    ribColor: 0xc8dcff,
+    ribOpacity: 0.44,
     accentHex: 0xe8b85a,
-    wallTint: 0x131822,
+    wallTint: 0x111722,
+    wallTop: 0x06080d,
+    wallHorizon: 0x1f283a,
   },
   sunset: {
     bg: 0x1f1512,
@@ -298,14 +300,22 @@ export class ShowroomStage {
       rightRim.lookAt(0, 0.7, 0);
       envScene.add(rightRim);
 
-      // Subtle low horizon bounce strip
-      const lowStrip = new THREE.Mesh(
-        new THREE.PlaneGeometry(18, 1.0),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 1.2, 1.4), side: THREE.DoubleSide })
+      // Dual-tone specular horizon reflection strips (cool ice left + warm champagne-gold right!)
+      const horizonCool = new THREE.Mesh(
+        new THREE.PlaneGeometry(18, 1.3),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 2.1, 3.0), side: THREE.DoubleSide })
       );
-      lowStrip.position.set(0, 0.8, 11);
-      lowStrip.lookAt(0, 0.6, 0);
-      envScene.add(lowStrip);
+      horizonCool.position.set(-10, 0.9, 9);
+      horizonCool.lookAt(0, 0.6, 0);
+      envScene.add(horizonCool);
+
+      const horizonWarm = new THREE.Mesh(
+        new THREE.PlaneGeometry(18, 1.1),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.95, 1.1), side: THREE.DoubleSide })
+      );
+      horizonWarm.position.set(10, 0.85, 8);
+      horizonWarm.lookAt(0, 0.6, 0);
+      envScene.add(horizonWarm);
     }
 
     const rt = this.pmrem.fromScene(envScene, 0.035);
@@ -320,7 +330,7 @@ export class ShowroomStage {
     this.keyLight = new THREE.DirectionalLight(0xfff5e8, 2.3);
     this.keyLight.position.set(5.5, 9.5, 6.2);
     this.keyLight.castShadow = true;
-    const shadowSize = this.isMobile ? 512 : 2048;
+    const shadowSize = this.isMobile ? 512 : 1024;
     this.keyLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.keyLight.shadow.camera.near = 1;
     this.keyLight.shadow.camera.far = 26;
@@ -368,57 +378,124 @@ export class ShowroomStage {
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    // Seamless dark studio cyclorama backdrop cylinder (soft radial horizon falloff)
-    const wallGeo = new THREE.CylinderGeometry(24, 24, 16, 48, 1, true);
-    this.wallMat = new THREE.MeshBasicMaterial({
-      color: 0x131822,
+    // Gradient Supercar Atrium cyclorama dome wall (rich architectural depth, mood-reactive!)
+    const wallGeo = new THREE.CylinderGeometry(23, 23, 18, 56, 1, true);
+    this.wallMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
-      fog: true,
+      uniforms: {
+        uTopCol: { value: new THREE.Color(0x06080d) },
+        uMidCol: { value: new THREE.Color(0x1f283a) },
+        uBotCol: { value: new THREE.Color(0x0a0d14) },
+        uAccent: { value: new THREE.Color(0xe8b85a) },
+      },
+      vertexShader: `varying vec2 vUv; varying vec3 vWp; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vWp = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `
+        uniform vec3 uTopCol;
+        uniform vec3 uMidCol;
+        uniform vec3 uBotCol;
+        uniform vec3 uAccent;
+        varying vec2 vUv;
+        varying vec3 vWp;
+        void main(){
+          float h = clamp(vUv.y, 0.0, 1.0);
+          vec3 col = mix(uBotCol, uMidCol, smoothstep(0.0, 0.16, h));
+          col = mix(col, uTopCol, smoothstep(0.18, 0.78, h));
+          float band = exp(-pow((h - 0.11) * 14.0, 2.0));
+          col += mix(uMidCol, uAccent, 0.28) * band * 0.42;
+          float ang = atan(vWp.z, vWp.x);
+          float flute = 0.90 + 0.10 * cos(ang * 48.0);
+          gl_FragColor = vec4(col * flute, 1.0);
+        }
+      `,
     });
     const wall = new THREE.Mesh(wallGeo, this.wallMat);
-    wall.position.y = 7.9;
+    wall.position.y = 8.4;
     this.scene.add(wall);
 
-    // Architectural glowing vertical light-rib columns & subtle ceiling arches ringing the studio
+    // 16 architectural gallery wall pilasters + recessed glowing vertical accent strips
     this.ribMat = new THREE.MeshBasicMaterial({
       color: 0xd8e8ff,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.44,
     });
     this.ribMatsAlt = new THREE.MeshBasicMaterial({
       color: 0xe8b85a,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.36,
     });
-    const ribGeo = new THREE.BoxGeometry(0.14, 7.6, 0.10);
-    const ribCount = 12;
+    const pilasterMat = new THREE.MeshStandardMaterial({
+      color: 0x161c28,
+      roughness: 0.55,
+      metalness: 0.42,
+    });
+    const ribGeo = new THREE.BoxGeometry(0.12, 8.2, 0.08);
+    const pilasterGeo = new THREE.BoxGeometry(1.15, 11.5, 0.48);
+    const ribCount = 16;
     for (let i = 0; i < ribCount; i++) {
       const ang = (i / ribCount) * Math.PI * 2;
-      const rad = 16.5;
-      const col = new THREE.Mesh(ribGeo, i % 3 === 0 ? this.ribMatsAlt : this.ribMat);
-      col.position.set(Math.sin(ang) * rad, 3.8, Math.cos(ang) * rad);
-      col.lookAt(0, 3.8, 0);
+      const rad = 16.8;
+      const pil = new THREE.Mesh(pilasterGeo, pilasterMat);
+      pil.position.set(Math.sin(ang) * (rad + 0.35), 5.6, Math.cos(ang) * (rad + 0.35));
+      pil.lookAt(0, 5.6, 0);
+      this.scene.add(pil);
+
+      const col = new THREE.Mesh(ribGeo, i % 4 === 0 ? this.ribMatsAlt : this.ribMat);
+      col.position.set(Math.sin(ang) * rad, 4.1, Math.cos(ang) * rad);
+      col.lookAt(0, 4.1, 0);
       this.scene.add(col);
     }
 
-    // Architectural glowing horizon halo ring around the cyclorama perimeter
-    const wallRing = new THREE.Mesh(
-      new THREE.TorusGeometry(16.2, 0.045, 8, 96).rotateX(Math.PI / 2),
+    // Concentric architectural ceiling skylight diffuser rings
+    const skylightOuter = new THREE.Mesh(
+      new THREE.TorusGeometry(8.8, 0.09, 8, 96).rotateX(Math.PI / 2),
+      this.ribMatsAlt
+    );
+    skylightOuter.position.y = 6.2;
+    this.scene.add(skylightOuter);
+    const skylightInner = new THREE.Mesh(
+      new THREE.TorusGeometry(5.2, 0.06, 8, 96).rotateX(Math.PI / 2),
       this.ribMat
     );
-    wallRing.position.y = 0.28;
+    skylightInner.position.y = 6.35;
+    this.scene.add(skylightInner);
+
+    // Subtle soft volumetric overhead spotlight cone (ultra-cheap additive cone, zero light cost!)
+    this.heroConeMat = new THREE.MeshBasicMaterial({
+      color: 0xe8f2ff,
+      transparent: true,
+      opacity: 0.042,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.heroCone = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 5.8, 6.4, 32, 1, true), this.heroConeMat);
+    this.heroCone.position.y = 3.2;
+    this.scene.add(this.heroCone);
+
+    // Architectural glowing double horizon halo rings around the cyclorama perimeter
+    const wallRing = new THREE.Mesh(
+      new THREE.TorusGeometry(16.2, 0.055, 8, 96).rotateX(Math.PI / 2),
+      this.ribMat
+    );
+    wallRing.position.y = 0.24;
     this.scene.add(wallRing);
+    const upperRing = new THREE.Mesh(
+      new THREE.TorusGeometry(16.5, 0.032, 8, 96).rotateX(Math.PI / 2),
+      this.ribMatsAlt
+    );
+    upperRing.position.y = 6.8;
+    this.scene.add(upperRing);
 
     // Visible suspended architectural LED light bars overhead
     this.overheadBars = [];
     this.barMat = new THREE.MeshBasicMaterial({
       color: 0xf4f8ff,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.96,
     });
     for (const bx of [-3.2, 0, 3.2]) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.06, 8.2), this.barMat);
-      bar.position.set(bx, 5.2, 0);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.055, 8.6), this.barMat);
+      bar.position.set(bx, 5.4, 0);
       this.scene.add(bar);
       this.overheadBars.push(bar);
     }
@@ -453,10 +530,10 @@ export class ShowroomStage {
     this.outerHaloSMat = outerHaloS.material;
     this.scene.add(this.singleStage);
 
-    // 2P Twin-bay sculpted metallic plinths (P1 crimson, P2 cobalt)
+    // 2P Twin-bay sculpted metallic plinths (zero ring overlap — crisp 0.46m gap between P1 crimson & P2 cobalt!)
     this.twinRings = new THREE.Group();
-    const twinDiscGeo = new THREE.CylinderGeometry(2.68, 2.86, 0.068, 56);
-    const ringGeoT = new THREE.RingGeometry(2.62, 2.70, 80);
+    const twinDiscGeo = new THREE.CylinderGeometry(2.12, 2.26, 0.068, 56);
+    const ringGeoT = new THREE.RingGeometry(2.06, 2.14, 80);
     ringGeoT.rotateX(-Math.PI / 2);
     const d1 = new THREE.Mesh(twinDiscGeo, podiumMat);
     d1.position.set(-2.35, -0.034, 0.15);
@@ -665,6 +742,7 @@ export class ShowroomStage {
   setQuality(q) {
     if (this.keyLight) this.keyLight.castShadow = !!(q && q.shadows);
     if (this.dustMotes) this.dustMotes.visible = !!(q && q.id !== 'potato');
+    if (this.heroCone) this.heroCone.visible = !!(q && q.id !== 'potato');
   }
 
   setMood(moodId) {
@@ -685,7 +763,18 @@ export class ShowroomStage {
     this.floorMat.color.setHex(cfg.floorTint);
     this.barMat.color.setHex(cfg.barColor);
     this.barMat.opacity = cfg.barOpacity;
-    if (this.wallMat) this.wallMat.color.setHex(cfg.wallTint ?? cfg.bg);
+    if (this.wallMat?.uniforms) {
+      this.wallMat.uniforms.uTopCol.value.setHex(cfg.wallTop ?? cfg.bg);
+      this.wallMat.uniforms.uMidCol.value.setHex(cfg.wallHorizon ?? cfg.wallTint ?? cfg.bg);
+      this.wallMat.uniforms.uBotCol.value.setHex(cfg.bg);
+      this.wallMat.uniforms.uAccent.value.setHex(cfg.accentHex ?? 0xe8b85a);
+    } else if (this.wallMat?.color) {
+      this.wallMat.color.setHex(cfg.wallTint ?? cfg.bg);
+    }
+    if (this.heroConeMat) {
+      this.heroConeMat.color.setHex(cfg.ribColor ?? 0xe8f2ff);
+      this.heroConeMat.opacity = moodId === 'neon' ? 0.068 : (moodId === 'night' ? 0.056 : 0.04);
+    }
     if (this.ribMat) {
       this.ribMat.color.setHex(cfg.ribColor ?? cfg.barColor);
       this.ribMat.opacity = cfg.ribOpacity ?? 0.42;

@@ -29,7 +29,7 @@ export function createClearcoatFlakeMaterial({
   metalness = 0.62,
   roughness = 0.24,
   clearcoat = 1.0,
-  clearcoatRoughness = 0.06,
+  clearcoatRoughness = 0.045,
   flakeScale = 24.0,
   flakeIntensity = 0.65,
   csm = null,
@@ -41,7 +41,7 @@ export function createClearcoatFlakeMaterial({
     clearcoat,
     clearcoatRoughness,
     reflectivity: 1.0,
-    envMapIntensity: 1.85,
+    envMapIntensity: 2.05,
   });
 
   const flakeUniforms = {
@@ -116,8 +116,17 @@ export function createClearcoatFlakeMaterial({
           float ndotv = clamp(abs(dot(worldN, worldV)), 0.0, 1.0);
           float fresnelFlip = pow(1.0 - ndotv, 2.4);
 
-          // Metallic flop: shifts richer/darker face-on and vibrant flake hue at grazing angles
-          diffuseColor.rgb = mix(diffuseColor.rgb * 0.94, mix(diffuseColor.rgb, uFlakeColor, 0.58), fresnelFlip * 0.72);
+          // Beer-Lambert clearcoat depth + metallic flop: richer base tone face-on, vibrant hue at mid/grazing angles
+          float beerDepth = mix(0.84, 1.04, pow(ndotv, 0.7));
+          diffuseColor.rgb = mix(diffuseColor.rgb * beerDepth, mix(diffuseColor.rgb, uFlakeColor, 0.56), fresnelFlip * 0.74);
+
+          // Physical hemisphere curvature shading: darker rocker/lower-panel bounce vs crisp sunlit fender/hood crests!
+          float skyBias = smoothstep(-0.35, 0.65, worldN.y);
+          diffuseColor.rgb *= mix(0.68, 1.06, skyBias);
+
+          // Subtle Schlick clearcoat grazing rim reflection for razor-sharp silhouettes on dark & bright finishes
+          float rimSheen = pow(1.0 - ndotv, 4.2);
+          diffuseColor.rgb += mix(vec3(0.78, 0.86, 1.0), uFlakeColor, 0.35) * rimSheen * 0.20;
 
           // Dual-lobe metallic flake shimmer: broad pearlescent metallic coat + crisp sunlit diamond glints!
           vec3 flakeN = normalize(flakeSample.rgb * 2.0 - 1.0);

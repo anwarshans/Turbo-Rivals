@@ -1,4 +1,4 @@
-import { RACE_CONFIG } from './config.js?v=36';
+import { RACE_CONFIG } from './config.js?v=39';
 
 export function formatTime(sec) {
   if (!Number.isFinite(sec) || sec < 0) return '--:--.--';

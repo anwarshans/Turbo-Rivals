@@ -23,6 +23,8 @@ export class RaceCamera {
     this.lookBack = false;
     this.currentPos = new THREE.Vector3(0, 6, -160);
     this.currentLook = new THREE.Vector3(0, 3, -150);
+    this._desiredPos = new THREE.Vector3();
+    this._desiredLook = new THREE.Vector3();
     this.currentFov = 62;
     this.camYaw = Math.PI / 2;
     this.cinematicTime = 0;
@@ -77,50 +79,49 @@ export class RaceCamera {
     const rSin = Math.cos(car.yaw);
     const rCos = -Math.sin(car.yaw);
 
-    // Smooth angle wrap lerp so drifting swings tail cleanly in view
+    // Framerate-independent exponential angle damping (silky smooth at 30–144 FPS!)
     let diff = car.yaw - this.camYaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     const yawDamp = (car.isDrifting ? 4.4 : 7.8) * (0.7 + 0.3 * this.sensitivity);
-    this.camYaw += diff * Math.min(1, dt * yawDamp);
+    this.camYaw += diff * (1 - Math.exp(-yawDamp * dt));
 
     const sinY = Math.sin(this.camYaw);
     const cosY = Math.cos(this.camYaw);
     const baseFov = aspect < 1.05 ? 70 : 60;
     let targetFov = baseFov + speedNorm * 13.0 + boostKick * 8.5;
-    let desiredPos;
-    let desiredLook;
+    const desiredPos = this._desiredPos;
+    const desiredLook = this._desiredLook;
     let lerpPosRate = 11.5 * (0.7 + 0.3 * this.sensitivity);
     let lerpLookRate = 14.5;
     let shakeScale = 0.28 * this.sensitivity;
 
     if (this.lookBack || car.showFrontView) {
-      desiredPos = new THREE.Vector3(car.x + fSin * 7.6, car.y + 2.55, car.z + fCos * 7.6);
-      desiredLook = new THREE.Vector3(car.x - fSin * 5.0, car.y + 0.95, car.z - fCos * 5.0);
+      desiredPos.set(car.x + fSin * 7.6, car.y + 2.55, car.z + fCos * 7.6);
+      desiredLook.set(car.x - fSin * 5.0, car.y + 0.95, car.z - fCos * 5.0);
       lerpPosRate = 18;
       lerpLookRate = 20;
     } else if (this.mode === 'hood') {
-      desiredPos = new THREE.Vector3(car.x + fSin * 0.85, car.y + 1.18, car.z + fCos * 0.85);
-      desiredLook = new THREE.Vector3(car.x + fSin * 18.0, car.y + 0.88, car.z + fCos * 18.0);
+      desiredPos.set(car.x + fSin * 0.85, car.y + 1.18, car.z + fCos * 0.85);
+      desiredLook.set(car.x + fSin * 18.0, car.y + 0.88, car.z + fCos * 18.0);
       targetFov = baseFov + 4 + speedNorm * 12 + boostKick * 7;
       lerpPosRate = 36;
       lerpLookRate = 38;
       shakeScale = 0.14 * this.sensitivity;
     } else if (this.mode === 'bumper') {
-      desiredPos = new THREE.Vector3(car.x + fSin * 2.38, car.y + 0.56, car.z + fCos * 2.38);
-      desiredLook = new THREE.Vector3(car.x + fSin * 22.0, car.y + 0.52, car.z + fCos * 22.0);
+      desiredPos.set(car.x + fSin * 2.38, car.y + 0.56, car.z + fCos * 2.38);
+      desiredLook.set(car.x + fSin * 22.0, car.y + 0.52, car.z + fCos * 22.0);
       targetFov = baseFov + 10 + speedNorm * 15 + boostKick * 9;
       lerpPosRate = 40;
       lerpLookRate = 42;
       shakeScale = 0.16 * this.sensitivity;
     } else if (this.mode === 'cockpit') {
-      // Driver eye position (LHD offset +0.32m left of centerline looking past rotating wheel!)
-      desiredPos = new THREE.Vector3(
+      desiredPos.set(
         car.x + fSin * 0.08 + rSin * 0.30,
         car.y + 1.07,
         car.z + fCos * 0.08 + rCos * 0.30
       );
-      desiredLook = new THREE.Vector3(
+      desiredLook.set(
         car.x + fSin * 18.0 + rSin * 0.24,
         car.y + 0.94,
         car.z + fCos * 18.0 + rCos * 0.24
@@ -132,38 +133,40 @@ export class RaceCamera {
     } else if (this.mode === 'far') {
       const dist = 11.4 + speedNorm * 2.4 + boostKick * 1.1;
       const height = 4.35 + speedNorm * 0.55;
-      desiredPos = new THREE.Vector3(car.x - sinY * dist, car.y + height, car.z - cosY * dist);
-      desiredLook = new THREE.Vector3(car.x + fSin * 12.0, car.y + 1.35, car.z + fCos * 12.0);
+      desiredPos.set(car.x - sinY * dist, car.y + height, car.z - cosY * dist);
+      desiredLook.set(car.x + fSin * 12.0, car.y + 1.35, car.z + fCos * 12.0);
     } else if (this.mode === 'cinematic') {
       const swayAng = Math.sin(this.cinematicTime * 0.42) * 0.55;
       const cYaw = this.camYaw + swayAng;
       const dist = 9.2 + Math.sin(this.cinematicTime * 0.27) * 1.8;
       const height = 1.9 + Math.cos(this.cinematicTime * 0.34) * 0.8 + 0.6;
-      desiredPos = new THREE.Vector3(car.x - Math.sin(cYaw) * dist, car.y + height, car.z - Math.cos(cYaw) * dist);
-      desiredLook = new THREE.Vector3(car.x + fSin * 5.0, car.y + 0.95, car.z + fCos * 5.0);
+      desiredPos.set(car.x - Math.sin(cYaw) * dist, car.y + height, car.z - Math.cos(cYaw) * dist);
+      desiredLook.set(car.x + fSin * 5.0, car.y + 0.95, car.z + fCos * 5.0);
       lerpPosRate = 4.5;
       lerpLookRate = 6.5;
       shakeScale = 0.06 * this.sensitivity;
       targetFov = 50 + speedNorm * 10;
     } else {
-      // Classic dynamic Chase Camera
       const dist = 8.4 + speedNorm * 1.9 + boostKick * 0.9;
       const height = 3.25 + speedNorm * 0.42;
-      desiredPos = new THREE.Vector3(car.x - sinY * dist, car.y + height, car.z - cosY * dist);
-      desiredLook = new THREE.Vector3(car.x + fSin * 10.5, car.y + 1.25, car.z + fCos * 10.5);
+      desiredPos.set(car.x - sinY * dist, car.y + height, car.z - cosY * dist);
+      desiredLook.set(car.x + fSin * 10.5, car.y + 1.25, car.z + fCos * 10.5);
     }
 
     if (this.mode === 'hood' || this.mode === 'bumper' || this.mode === 'cockpit') {
       this.currentPos.copy(desiredPos);
       this.currentLook.copy(desiredLook);
     } else {
-      this.currentPos.lerp(desiredPos, Math.min(1, dt * lerpPosRate));
-      this.currentLook.lerp(desiredLook, Math.min(1, dt * lerpLookRate));
+      this.currentPos.lerp(desiredPos, 1 - Math.exp(-lerpPosRate * dt));
+      this.currentLook.lerp(desiredLook, 1 - Math.exp(-lerpLookRate * dt));
     }
 
-    this.currentFov = THREE.MathUtils.lerp(this.currentFov, targetFov, Math.min(1, dt * 6.0));
-    this.camera.fov = this.currentFov;
-    this.camera.updateProjectionMatrix();
+    const nextFov = THREE.MathUtils.lerp(this.currentFov, targetFov, 1 - Math.exp(-6.0 * dt));
+    if (Math.abs(nextFov - this.currentFov) > 0.02) {
+      this.currentFov = nextFov;
+      this.camera.fov = nextFov;
+      this.camera.updateProjectionMatrix();
+    }
 
     const shakeAmt = Math.max(car.impactShake * shakeScale, boostKick * 0.045 * this.sensitivity);
     const sx = shakeAmt > 0.005 ? (Math.random() - 0.5) * shakeAmt : 0;

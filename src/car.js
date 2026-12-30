@@ -629,20 +629,20 @@ function buildLamborghiniHuracan(chassis, mats, textures, registerMesh) {
     yBlade.rotation.z = side * -0.48;
     chassis.add(yBlade);
 
-    // Twin-chevron W/Y LED DRL headlights
+    // Sleek flush twin-chevron Y-LED DRL headlights (recessed cleanly into nose slope!)
     const hlGroup = new THREE.Group();
-    hlGroup.position.set(side * 0.62, 0.575, 1.98);
-    hlGroup.rotation.set(0.36, side * 0.25, 0);
-    hlGroup.add(new THREE.Mesh(new RoundedBoxGeometry(0.38, 0.09, 0.28, 2, 0.02), mats.darkChromeMat));
-    for (const cx of [-0.075, 0.075]) {
-      for (const ang of [0.55, -0.55]) {
-        const chev = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.018, 0.03), mats.headlightMat);
-        chev.position.set(cx, Math.sin(ang) * 0.024, 0.138);
+    hlGroup.position.set(side * 0.60, 0.495, 1.99);
+    hlGroup.rotation.set(0.46, side * 0.24, side * -0.06);
+    hlGroup.add(new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.048, 0.22, 2, 0.015), mats.darkChromeMat));
+    for (const cx of [-0.068, 0.068]) {
+      for (const ang of [0.52, -0.52]) {
+        const chev = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.014, 0.024), mats.headlightMat);
+        chev.position.set(cx, Math.sin(ang) * 0.016, 0.112);
         chev.rotation.z = ang;
         hlGroup.add(chev);
       }
     }
-    hlGroup.add(new THREE.Mesh(new RoundedBoxGeometry(0.39, 0.095, 0.29, 2, 0.025), mats.clearLensMat));
+    hlGroup.add(new THREE.Mesh(new RoundedBoxGeometry(0.35, 0.052, 0.23, 2, 0.018), mats.clearLensMat));
     chassis.add(hlGroup);
   }
 
@@ -793,44 +793,47 @@ function buildFerrariF40(chassis, mats, textures, registerMesh) {
   chassis.add(canopy);
 
   for (const side of [-1, 1]) {
-    const beltStrip = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.038, 3.65), mats.trimMat);
-    beltStrip.position.set(side * 0.945, 0.56, -0.02);
+    const beltStrip = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.030, 3.30), mats.trimMat);
+    beltStrip.position.set(side * 0.935, 0.54, -0.05);
     chassis.add(beltStrip);
 
-    const nacaSide = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.14, 0.52), mats.grilleMat);
-    nacaSide.position.set(side * 0.945, 0.69, -0.42);
-    nacaSide.rotation.x = -0.08;
+    // Recessed side NACA duct flush against flank curve
+    const nacaSide = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.12, 0.44), mats.grilleMat);
+    nacaSide.position.set(side * 0.935, 0.67, -0.44);
+    nacaSide.rotation.x = -0.06;
     chassis.add(nacaSide);
 
-    const nacaHood = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.022, 0.34), mats.grilleMat);
-    nacaHood.position.set(side * 0.34, 0.66, 1.48);
-    nacaHood.rotation.x = 0.22;
+    // Flush hood NACA ducts lying directly on the sloped nose (y = 0.66 - (z-1.24)*0.21875)
+    const nacaHood = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.014, 0.30), mats.grilleMat);
+    nacaHood.position.set(side * 0.34, 0.598, 1.50);
+    nacaHood.rotation.x = 0.215;
     chassis.add(nacaHood);
 
-    const popup = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.02, 0.28), mats.trimMat);
-    popup.position.set(side * 0.59, 0.64, 1.72);
-    popup.rotation.x = 0.22;
+    // Flush pop-up headlight panel lids seated right onto front fenders
+    const popup = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.014, 0.24), mats.trimMat);
+    popup.position.set(side * 0.56, 0.565, 1.72);
+    popup.rotation.x = 0.215;
     chassis.add(popup);
 
-    const auxBezel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.095, 0.10), mats.darkChromeMat);
-    auxBezel.position.set(side * 0.55, 0.45, 2.15);
+    const auxBezel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.092, 0.09), mats.darkChromeMat);
+    auxBezel.position.set(side * 0.54, 0.44, 2.15);
     chassis.add(auxBezel);
-    const auxLight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.058, 0.04), mats.headlightMat);
-    auxLight.position.set(side * 0.55, 0.45, 2.19);
+    const auxLight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.054, 0.04), mats.headlightMat);
+    auxLight.position.set(side * 0.54, 0.44, 2.19);
     chassis.add(auxLight);
-    const auxLens = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.095, 0.03), mats.clearLensMat);
-    auxLens.position.set(side * 0.55, 0.45, 2.21);
+    const auxLens = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.092, 0.025), mats.clearLensMat);
+    auxLens.position.set(side * 0.54, 0.44, 2.21);
     chassis.add(auxLens);
 
-    const ind = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.026, 0.03), new THREE.MeshBasicMaterial({ color: 0xffaa22 }));
-    ind.position.set(side * 0.56, 0.33, 2.21);
+    const ind = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.024, 0.025), new THREE.MeshBasicMaterial({ color: 0xffaa22 }));
+    ind.position.set(side * 0.55, 0.32, 2.21);
     chassis.add(ind);
   }
 
-  // Signature F40 center hood radiator extraction vent
-  const centerHoodVent = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.025, 0.28), mats.grilleMat);
-  centerHoodVent.position.set(0, 0.635, 1.56);
-  centerHoodVent.rotation.x = 0.22;
+  // Signature F40 center hood radiator extraction vent (seated flush on nose slope!)
+  const centerHoodVent = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.014, 0.24), mats.grilleMat);
+  centerHoodVent.position.set(0, 0.585, 1.56);
+  centerHoodVent.rotation.x = 0.215;
   chassis.add(centerHoodVent);
 
   const fGrille = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 0.08), mats.grilleMat);
@@ -1115,6 +1118,513 @@ function buildBmwM5(chassis, mats, textures, registerMesh) {
 }
 
 // =========================================================================
+// 6. BUGATTI CHIRON SUPER SPORT (W16 Hypercar)
+// =========================================================================
+function buildBugattiChiron(chassis, mats, textures, registerMesh) {
+  const wheelCoords = [
+    { name: 'FL', x: 0.96, y: 0.355, z: 1.34, radius: 0.355, width: 0.285, front: true, side: 1 },
+    { name: 'FR', x: -0.96, y: 0.355, z: 1.34, radius: 0.355, width: 0.285, front: true, side: -1 },
+    { name: 'RL', x: 0.99, y: 0.38, z: -1.36, radius: 0.38, width: 0.355, front: false, side: 1 },
+    { name: 'RR', x: -0.99, y: 0.38, z: -1.36, radius: 0.38, width: 0.355, front: false, side: -1 },
+  ];
+
+  const stations = [
+    { z: -2.30, profile: [[0, 0.28], [0.84, 0.30], [1.02, 0.58], [0.99, 0.88], [0.72, 0.92], [0, 0.90]] },
+    { z: -1.82, profile: [[0, 0.21], [0.96, 0.23], [1.07, 0.58], [1.03, 0.92], [0.76, 0.96], [0, 0.92]] },
+    { z: -1.36, profile: [[0, 0.16], [0.99, 0.18], [1.09, 0.57], [1.05, 0.94], [0.78, 0.97], [0, 0.92]] },
+    { z: -0.35, profile: [[0, 0.15], [0.96, 0.17], [1.05, 0.55], [0.99, 0.88], [0.74, 0.91], [0, 0.88]] },
+    { z:  0.60, profile: [[0, 0.15], [0.95, 0.17], [1.02, 0.52], [0.95, 0.83], [0.70, 0.84], [0, 0.81]] },
+    { z:  1.34, profile: [[0, 0.16], [0.96, 0.18], [1.02, 0.50], [0.94, 0.78], [0.64, 0.72], [0, 0.68]] },
+    { z:  1.96, profile: [[0, 0.18], [0.88, 0.20], [0.94, 0.41], [0.84, 0.60], [0.54, 0.57], [0, 0.55]] },
+    { z:  2.30, profile: [[0, 0.20], [0.70, 0.22], [0.78, 0.34], [0.66, 0.46], [0.38, 0.44], [0, 0.42]] },
+  ];
+
+  const bodyGeo = createLoftedBody(stations, {
+    subdivisions: 2,
+    wheelArches: [
+      { zCenter: 1.34, yCenter: 0.355, radius: 0.405, tuck: 0.24, flare: 0.032 },
+      { zCenter: -1.36, yCenter: 0.38, radius: 0.43, tuck: 0.24, flare: 0.042 },
+    ],
+    archLiftIndices: [1, 2],
+  });
+  chassis.add(registerMesh(new THREE.Mesh(bodyGeo, mats.paintMat)));
+  chassis.add(createWheelWellLiners(wheelCoords));
+
+  const canopy = createGreenhouse([
+    { z: -0.96, wBot: 0.78, yBot: 0.90, wTop: 0.60, yTop: 0.97, crown: 0.022 },
+    { z: -0.28, wBot: 0.82, yBot: 0.88, wTop: 0.62, yTop: 1.18, crown: 0.032 },
+    { z:  0.32, wBot: 0.81, yBot: 0.83, wTop: 0.61, yTop: 1.16, crown: 0.03 },
+    { z:  1.02, wBot: 0.76, yBot: 0.76, wTop: 0.66, yTop: 0.80, crown: 0.014 },
+  ], {
+    glassMat: mats.glassMat,
+    pillarMat: mats.darkChromeMat,
+    roofMat: mats.paintMat,
+    registerMesh,
+  });
+  chassis.add(canopy);
+
+  // Iconic Bugatti horseshoe front radiator grille
+  const hsFrame = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.028, 10, 22, Math.PI * 1.18), mats.chromeMat);
+  hsFrame.position.set(0, 0.36, 2.26);
+  hsFrame.rotation.z = -0.28;
+  chassis.add(hsFrame);
+  const hsMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.08), mats.grilleMat);
+  hsMesh.position.set(0, 0.34, 2.23);
+  chassis.add(hsMesh);
+
+  for (const side of [-1, 1]) {
+    // Wide flanking front splitter intakes
+    const fInt = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.17, 0.10), mats.grilleMat);
+    fInt.position.set(side * 0.54, 0.28, 2.18);
+    fInt.rotation.y = side * 0.22;
+    chassis.add(fInt);
+
+    // Signature quad-dot 4-LED Chiron headlight cluster (seated flush into nose slope)
+    const hlBox = new THREE.Mesh(new RoundedBoxGeometry(0.38, 0.056, 0.18, 2, 0.016), mats.darkChromeMat);
+    hlBox.position.set(side * 0.62, 0.525, 2.02);
+    hlBox.rotation.set(0.38, side * 0.24, 0);
+    chassis.add(hlBox);
+    for (let k = 0; k < 4; k++) {
+      const dot = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.030, 0.026), mats.headlightMat);
+      dot.position.set(side * (0.49 + k * 0.082), 0.532 - k * 0.004, 2.11 - k * 0.024);
+      chassis.add(dot);
+    }
+
+    // Sweeping aluminum/chrome Bugatti C-line arc along the flanks
+    const cArc = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.026, 8, 20, Math.PI * 1.1), mats.chromeMat);
+    cArc.position.set(side * 1.005, 0.58, -0.34);
+    cArc.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+    cArc.rotation.z = side > 0 ? Math.PI * 0.45 : -Math.PI * 0.45;
+    chassis.add(cArc);
+
+    const sideVent = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.58), mats.grilleMat);
+    sideVent.position.set(side * 0.96, 0.58, -0.58);
+    chassis.add(sideVent);
+  }
+
+  // Full-width iconic razor-thin red Chiron LED rear lightbar
+  const rearBarBack = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.16, 0.08), mats.trimMat);
+  rearBarBack.position.set(0, 0.72, -2.26);
+  chassis.add(rearBarBack);
+  const rearLed = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.032, 0.04), mats.haloMat);
+  rearLed.position.set(0, 0.73, -2.305);
+  chassis.add(rearLed);
+  addPlate(chassis, textures.licensePlates?.chiron, 0.54, -2.30);
+
+  // Quad stacked rear exhausts + aggressive diffuser
+  const rDiff = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.20, 0.16), mats.carbonMat);
+  rDiff.position.set(0, 0.32, -2.24);
+  chassis.add(rDiff);
+
+  const exhaustAnchors = [];
+  const turboFlames = [];
+  const pipeGeo = new THREE.CylinderGeometry(0.048, 0.052, 0.22, 14).rotateX(Math.PI / 2);
+  for (const exX of [-0.56, 0.56]) {
+    for (const exY of [0.32, 0.40]) {
+      const pipe = new THREE.Mesh(pipeGeo, mats.titaniumMat);
+      pipe.position.set(exX, exY, -2.27);
+      chassis.add(pipe);
+      const glow = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), mats.exhaustGlowMat);
+      glow.position.set(exX, exY, -2.382);
+      glow.rotation.y = Math.PI;
+      chassis.add(glow);
+      const fl = new THREE.Mesh(mats.flameConeGeo, mats.flameOuterMat);
+      fl.position.set(exX, exY, -2.82);
+      fl.visible = false;
+      chassis.add(fl);
+      turboFlames.push(fl);
+    }
+    const anc = new THREE.Object3D();
+    anc.position.set(exX, 0.36, -2.42);
+    chassis.add(anc);
+    exhaustAnchors.push(anc);
+  }
+
+  const cockpit = buildCockpitInterior(mats.spec, mats, { seatZ: -0.10, floorY: 0.32, dashZ: 0.58, dashY: 0.78 });
+  chassis.add(cockpit.group);
+  const wipers = addCommonTrim(chassis, mats, { mirrorX: 0.94, mirrorY: 0.87, mirrorZ: 0.58, handleY: 0.74, handleZ: -0.18, wiperY: 0.84, wiperZ: 0.98 });
+
+  return { wheelCoords, exhaustAnchors, turboFlames, cockpit, wipers, wheelStyle: 'chiron' };
+}
+
+// =========================================================================
+// 7. MERCEDES-AMG GT BLACK SERIES (Long-hood GT3 Track Coupe)
+// =========================================================================
+function buildAmgGtBlack(chassis, mats, textures, registerMesh) {
+  const wheelCoords = [
+    { name: 'FL', x: 0.93, y: 0.35, z: 1.38, radius: 0.35, width: 0.285, front: true, side: 1 },
+    { name: 'FR', x: -0.93, y: 0.35, z: 1.38, radius: 0.35, width: 0.285, front: true, side: -1 },
+    { name: 'RL', x: 0.96, y: 0.37, z: -1.32, radius: 0.37, width: 0.335, front: false, side: 1 },
+    { name: 'RR', x: -0.96, y: 0.37, z: -1.32, radius: 0.37, width: 0.335, front: false, side: -1 },
+  ];
+
+  const stations = [
+    { z: -2.24, profile: [[0, 0.30], [0.82, 0.32], [0.99, 0.60], [0.95, 0.87], [0.70, 0.91], [0, 0.89]] },
+    { z: -1.78, profile: [[0, 0.22], [0.93, 0.24], [1.04, 0.59], [1.00, 0.91], [0.74, 0.95], [0, 0.91]] },
+    { z: -1.32, profile: [[0, 0.17], [0.96, 0.19], [1.06, 0.58], [1.02, 0.93], [0.76, 0.96], [0, 0.91]] },
+    { z: -0.25, profile: [[0, 0.15], [0.93, 0.17], [1.01, 0.54], [0.96, 0.86], [0.73, 0.89], [0, 0.86]] },
+    { z:  0.70, profile: [[0, 0.15], [0.92, 0.17], [0.99, 0.52], [0.94, 0.82], [0.72, 0.84], [0, 0.81]] },
+    { z:  1.38, profile: [[0, 0.16], [0.93, 0.18], [0.99, 0.49], [0.92, 0.77], [0.64, 0.75], [0, 0.72]] },
+    { z:  1.96, profile: [[0, 0.18], [0.86, 0.20], [0.92, 0.42], [0.82, 0.63], [0.54, 0.60], [0, 0.58]] },
+    { z:  2.30, profile: [[0, 0.20], [0.70, 0.22], [0.78, 0.34], [0.68, 0.47], [0.42, 0.46], [0, 0.44]] },
+  ];
+
+  const bodyGeo = createLoftedBody(stations, {
+    subdivisions: 2,
+    wheelArches: [
+      { zCenter: 1.38, yCenter: 0.35, radius: 0.40, tuck: 0.23, flare: 0.032 },
+      { zCenter: -1.32, yCenter: 0.37, radius: 0.42, tuck: 0.23, flare: 0.04 },
+    ],
+    archLiftIndices: [1, 2],
+  });
+  chassis.add(registerMesh(new THREE.Mesh(bodyGeo, mats.paintMat)));
+  chassis.add(createWheelWellLiners(wheelCoords));
+
+  // Long-hood cab-rearward AMG GT fastback greenhouse
+  const canopy = createGreenhouse([
+    { z: -1.38, wBot: 0.76, yBot: 0.90, wTop: 0.58, yTop: 0.96, crown: 0.02 },
+    { z: -0.62, wBot: 0.79, yBot: 0.87, wTop: 0.60, yTop: 1.21, crown: 0.032 },
+    { z: -0.02, wBot: 0.78, yBot: 0.85, wTop: 0.60, yTop: 1.19, crown: 0.03 },
+    { z:  0.66, wBot: 0.76, yBot: 0.82, wTop: 0.66, yTop: 0.84, crown: 0.015 },
+  ], {
+    glassMat: mats.glassMat,
+    pillarMat: mats.trimMat,
+    roofMat: mats.carbonMat,
+    registerMesh,
+  });
+  chassis.add(canopy);
+
+  // Iconic wide Panamericana vertical-slat front grille
+  const panBox = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.28, 0.08), mats.grilleMat);
+  panBox.position.set(0, 0.36, 2.26);
+  chassis.add(panBox);
+  for (let i = -5; i <= 5; i++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.25, 0.04), mats.chromeMat);
+    slat.position.set(i * 0.095, 0.36, 2.30);
+    chassis.add(slat);
+  }
+  const fSplit = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.045, 0.22), mats.carbonMat);
+  fSplit.position.set(0, 0.19, 2.26);
+  chassis.add(fSplit);
+
+  for (const side of [-1, 1]) {
+    // Hood carbon extraction vents
+    const hVent = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.015, 0.38), mats.carbonMat);
+    hVent.position.set(side * 0.36, 0.725, 1.38);
+    hVent.rotation.x = 0.21;
+    chassis.add(hVent);
+
+    // Swept AMG LED headlights (seated flush into nose slope)
+    const hl = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.056, 0.20, 2, 0.016), mats.darkChromeMat);
+    hl.position.set(side * 0.63, 0.555, 2.02);
+    hl.rotation.set(0.42, side * 0.26, 0);
+    chassis.add(hl);
+    const drl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.022, 0.035), mats.headlightMat);
+    drl.position.set(side * 0.64, 0.562, 2.12);
+    drl.rotation.y = side * 0.24;
+    chassis.add(drl);
+
+    // Carbon side skirts & fender gills
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.055, 1.92), mats.carbonMat);
+    skirt.position.set(side * 0.96, 0.165, 0.02);
+    chassis.add(skirt);
+    const gill = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.20, 0.22), mats.carbonMat);
+    gill.position.set(side * 0.97, 0.60, 0.76);
+    chassis.add(gill);
+  }
+
+  // Huge dual-plane Black Series carbon GT3 rear wing
+  for (const side of [-0.52, 0.52]) {
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.42, 0.24), mats.carbonMat);
+    pylon.position.set(side, 1.09, -2.06);
+    pylon.rotation.x = -0.18;
+    chassis.add(registerMesh(pylon));
+  }
+  const wingMain = new THREE.Mesh(new RoundedBoxGeometry(2.04, 0.05, 0.34, 2, 0.02), mats.carbonMat);
+  wingMain.position.set(0, 1.32, -2.14);
+  wingMain.rotation.x = 0.09;
+  chassis.add(registerMesh(wingMain));
+  for (const side of [-1.02, 1.02]) {
+    const ep = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.32, 0.46), mats.paintMat);
+    ep.position.set(side, 1.29, -2.14);
+    chassis.add(registerMesh(ep));
+  }
+
+  // Slim smoked horizontal AMG tail lamps + plate + quad exhausts
+  for (const side of [-1, 1]) {
+    const tlBack = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.05), mats.trimMat);
+    tlBack.position.set(side * 0.58, 0.74, -2.23);
+    chassis.add(tlBack);
+    const tlGlow = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.032, 0.03), mats.haloMat);
+    tlGlow.position.set(side * 0.58, 0.74, -2.26);
+    chassis.add(tlGlow);
+  }
+  addPlate(chassis, textures.licensePlates?.amg_gt, 0.54, -2.25);
+
+  const exhaustAnchors = [];
+  const turboFlames = [];
+  const pipeGeo = new THREE.CylinderGeometry(0.05, 0.054, 0.20, 14).rotateX(Math.PI / 2);
+  for (const exX of [-0.66, -0.52, 0.52, 0.66]) {
+    const pipe = new THREE.Mesh(pipeGeo, mats.chromeMat);
+    pipe.position.set(exX, 0.31, -2.21);
+    chassis.add(pipe);
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(0.042, 12), mats.exhaustGlowMat);
+    glow.position.set(exX, 0.31, -2.312);
+    glow.rotation.y = Math.PI;
+    chassis.add(glow);
+    const fl = new THREE.Mesh(mats.flameConeGeo, mats.flameOuterMat);
+    fl.position.set(exX, 0.31, -2.74);
+    fl.visible = false;
+    chassis.add(fl);
+    turboFlames.push(fl);
+    if (Math.abs(exX) > 0.6) {
+      const anc = new THREE.Object3D();
+      anc.position.set(exX, 0.31, -2.36);
+      chassis.add(anc);
+      exhaustAnchors.push(anc);
+    }
+  }
+
+  const cockpit = buildCockpitInterior(mats.spec, mats, { seatZ: -0.34, floorY: 0.34, dashZ: 0.36, dashY: 0.80 });
+  chassis.add(cockpit.group);
+  const wipers = addCommonTrim(chassis, mats, { mirrorX: 0.92, mirrorY: 0.90, mirrorZ: 0.34, handleY: 0.74, handleZ: -0.32, wiperY: 0.85, wiperZ: 0.64 });
+
+  return { wheelCoords, exhaustAnchors, turboFlames, cockpit, wipers, wheelStyle: 'amg_gt' };
+}
+
+// =========================================================================
+// 8. AUDI R8 V10 PERFORMANCE (Mid-Engine Wedge + Carbon Sideblade)
+// =========================================================================
+function buildAudiR8(chassis, mats, textures, registerMesh) {
+  const wheelCoords = [
+    { name: 'FL', x: 0.91, y: 0.345, z: 1.32, radius: 0.345, width: 0.26, front: true, side: 1 },
+    { name: 'FR', x: -0.91, y: 0.345, z: 1.32, radius: 0.345, width: 0.26, front: true, side: -1 },
+    { name: 'RL', x: 0.93, y: 0.365, z: -1.32, radius: 0.365, width: 0.32, front: false, side: 1 },
+    { name: 'RR', x: -0.93, y: 0.365, z: -1.32, radius: 0.365, width: 0.32, front: false, side: -1 },
+  ];
+
+  const stations = [
+    { z: -2.22, profile: [[0, 0.30], [0.78, 0.32], [0.96, 0.59], [0.93, 0.85], [0.68, 0.89], [0, 0.86]] },
+    { z: -1.78, profile: [[0, 0.22], [0.90, 0.24], [1.01, 0.58], [0.97, 0.89], [0.71, 0.93], [0, 0.89]] },
+    { z: -1.32, profile: [[0, 0.17], [0.93, 0.19], [1.02, 0.56], [0.98, 0.91], [0.73, 0.94], [0, 0.89]] },
+    { z: -0.40, profile: [[0, 0.15], [0.91, 0.17], [0.98, 0.54], [0.94, 0.86], [0.70, 0.89], [0, 0.85]] },
+    { z:  0.55, profile: [[0, 0.15], [0.90, 0.17], [0.96, 0.51], [0.91, 0.81], [0.66, 0.82], [0, 0.78]] },
+    { z:  1.32, profile: [[0, 0.16], [0.91, 0.18], [0.96, 0.49], [0.90, 0.75], [0.62, 0.71], [0, 0.67]] },
+    { z:  1.92, profile: [[0, 0.18], [0.83, 0.20], [0.89, 0.40], [0.80, 0.58], [0.52, 0.55], [0, 0.52]] },
+    { z:  2.24, profile: [[0, 0.20], [0.66, 0.22], [0.74, 0.32], [0.62, 0.42], [0.38, 0.40], [0, 0.38]] },
+  ];
+
+  const bodyGeo = createLoftedBody(stations, {
+    subdivisions: 2,
+    wheelArches: [
+      { zCenter: 1.32, yCenter: 0.345, radius: 0.395, tuck: 0.23, flare: 0.028 },
+      { zCenter: -1.32, yCenter: 0.365, radius: 0.415, tuck: 0.23, flare: 0.036 },
+    ],
+    archLiftIndices: [1, 2],
+  });
+  chassis.add(registerMesh(new THREE.Mesh(bodyGeo, mats.paintMat)));
+  chassis.add(createWheelWellLiners(wheelCoords));
+
+  const canopy = createGreenhouse([
+    { z: -0.96, wBot: 0.74, yBot: 0.88, wTop: 0.57, yTop: 0.94, crown: 0.018 },
+    { z: -0.32, wBot: 0.78, yBot: 0.85, wTop: 0.59, yTop: 1.18, crown: 0.028 },
+    { z:  0.28, wBot: 0.77, yBot: 0.81, wTop: 0.59, yTop: 1.16, crown: 0.026 },
+    { z:  0.96, wBot: 0.73, yBot: 0.75, wTop: 0.64, yTop: 0.79, crown: 0.014 },
+  ], {
+    glassMat: mats.glassMat,
+    pillarMat: mats.trimMat,
+    roofMat: mats.paintMat,
+    registerMesh,
+  });
+  chassis.add(canopy);
+
+  // Wide Singleframe hexagonal honeycomb front grille
+  const singleFrame = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.26, 0.08), mats.grilleMat);
+  singleFrame.position.set(0, 0.32, 2.21);
+  chassis.add(singleFrame);
+
+  for (const side of [-1, 1]) {
+    // Signature Audi R8 carbon sideblade behind doors!
+    const sideblade = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.50, 0.52), mats.carbonMat);
+    sideblade.position.set(side * 0.965, 0.62, -0.58);
+    sideblade.rotation.x = -0.14;
+    chassis.add(registerMesh(sideblade));
+
+    // Sharp Audi Laser LED headlight strips (seated flush into nose slope)
+    const hl = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.052, 0.19, 2, 0.016), mats.darkChromeMat);
+    hl.position.set(side * 0.61, 0.505, 1.98);
+    hl.rotation.set(0.44, side * 0.24, 0);
+    chassis.add(hl);
+    const bladeLed = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.019, 0.028), mats.headlightMat);
+    bladeLed.position.set(side * 0.62, 0.508, 2.08);
+    bladeLed.rotation.y = side * 0.24;
+    chassis.add(bladeLed);
+
+    // Tall rear side vents + LED strip
+    const rearVent = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.20, 0.07), mats.grilleMat);
+    rearVent.position.set(side * 0.56, 0.54, -2.19);
+    chassis.add(rearVent);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.035, 0.04), mats.haloMat);
+    tl.position.set(side * 0.58, 0.72, -2.23);
+    chassis.add(tl);
+  }
+
+  // Rear glass deck showing V10 intake plenums
+  for (const side of [-0.18, 0.18]) {
+    const v10 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.62), mats.v12ValveMat);
+    v10.position.set(side, 0.84, -1.36);
+    chassis.add(v10);
+  }
+  const deckGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.74), mats.clearLensMat);
+  deckGlass.rotation.x = -Math.PI / 2 - 0.04;
+  deckGlass.position.set(0, 0.905, -1.36);
+  chassis.add(deckGlass);
+
+  addPlate(chassis, textures.licensePlates?.audi_r8, 0.54, -2.24);
+
+  const exhaustAnchors = [];
+  const turboFlames = [];
+  const pipeGeo = new THREE.CylinderGeometry(0.065, 0.072, 0.20, 14).rotateX(Math.PI / 2);
+  for (const exX of [-0.54, 0.54]) {
+    const pipe = new THREE.Mesh(pipeGeo, mats.chromeMat);
+    pipe.scale.set(1.32, 0.84, 1.0);
+    pipe.position.set(exX, 0.34, -2.19);
+    chassis.add(pipe);
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(0.052, 12), mats.exhaustGlowMat);
+    glow.position.set(exX, 0.34, -2.292);
+    glow.rotation.y = Math.PI;
+    chassis.add(glow);
+    const fl = new THREE.Mesh(mats.flameConeGeo, mats.flameOuterMat);
+    fl.position.set(exX, 0.34, -2.72);
+    fl.visible = false;
+    chassis.add(fl);
+    turboFlames.push(fl);
+    const anc = new THREE.Object3D();
+    anc.position.set(exX, 0.34, -2.35);
+    chassis.add(anc);
+    exhaustAnchors.push(anc);
+  }
+
+  const cockpit = buildCockpitInterior(mats.spec, mats, { seatZ: -0.14, floorY: 0.31, dashZ: 0.56, dashY: 0.76 });
+  chassis.add(cockpit.group);
+  const wipers = addCommonTrim(chassis, mats, { mirrorX: 0.91, mirrorY: 0.86, mirrorZ: 0.56, handleY: 0.72, handleZ: -0.18, wiperY: 0.82, wiperZ: 0.94 });
+
+  return { wheelCoords, exhaustAnchors, turboFlames, cockpit, wipers, wheelStyle: 'audi_r8' };
+}
+
+// =========================================================================
+// 9. McLAREN P1 GTR (Hybrid Hypercar with Teardrop Canopy & Roof Snorkel)
+// =========================================================================
+function buildMcLarenP1(chassis, mats, textures, registerMesh) {
+  const wheelCoords = [
+    { name: 'FL', x: 0.91, y: 0.345, z: 1.32, radius: 0.345, width: 0.265, front: true, side: 1 },
+    { name: 'FR', x: -0.91, y: 0.345, z: 1.32, radius: 0.345, width: 0.265, front: true, side: -1 },
+    { name: 'RL', x: 0.94, y: 0.37, z: -1.34, radius: 0.37, width: 0.335, front: false, side: 1 },
+    { name: 'RR', x: -0.94, y: 0.37, z: -1.34, radius: 0.37, width: 0.335, front: false, side: -1 },
+  ];
+
+  const stations = [
+    { z: -2.28, profile: [[0, 0.30], [0.80, 0.32], [0.96, 0.58], [0.92, 0.84], [0.66, 0.87], [0, 0.84]] },
+    { z: -1.80, profile: [[0, 0.20], [0.92, 0.22], [1.01, 0.57], [0.97, 0.88], [0.70, 0.91], [0, 0.87]] },
+    { z: -1.34, profile: [[0, 0.16], [0.94, 0.18], [1.02, 0.56], [0.98, 0.90], [0.72, 0.93], [0, 0.88]] },
+    { z: -0.35, profile: [[0, 0.14], [0.88, 0.16], [0.95, 0.52], [0.90, 0.84], [0.66, 0.87], [0, 0.83]] },
+    { z:  0.58, profile: [[0, 0.14], [0.90, 0.16], [0.96, 0.49], [0.90, 0.79], [0.64, 0.80], [0, 0.76]] },
+    { z:  1.32, profile: [[0, 0.15], [0.91, 0.17], [0.96, 0.48], [0.89, 0.74], [0.60, 0.69], [0, 0.64]] },
+    { z:  1.94, profile: [[0, 0.17], [0.83, 0.19], [0.89, 0.39], [0.79, 0.56], [0.51, 0.53], [0, 0.49]] },
+    { z:  2.28, profile: [[0, 0.19], [0.66, 0.21], [0.74, 0.31], [0.62, 0.40], [0.36, 0.38], [0, 0.35]] },
+  ];
+
+  const bodyGeo = createLoftedBody(stations, {
+    subdivisions: 2,
+    wheelArches: [
+      { zCenter: 1.32, yCenter: 0.345, radius: 0.395, tuck: 0.24, flare: 0.032 },
+      { zCenter: -1.34, yCenter: 0.37, radius: 0.42, tuck: 0.24, flare: 0.04 },
+    ],
+    archLiftIndices: [1, 2],
+  });
+  chassis.add(registerMesh(new THREE.Mesh(bodyGeo, mats.paintMat)));
+  chassis.add(createWheelWellLiners(wheelCoords));
+
+  // Signature teardrop P1 cockpit bubble
+  const canopy = createGreenhouse([
+    { z: -0.92, wBot: 0.70, yBot: 0.86, wTop: 0.48, yTop: 0.94, crown: 0.024 },
+    { z: -0.28, wBot: 0.76, yBot: 0.84, wTop: 0.54, yTop: 1.15, crown: 0.034 },
+    { z:  0.30, wBot: 0.75, yBot: 0.79, wTop: 0.54, yTop: 1.13, crown: 0.032 },
+    { z:  0.98, wBot: 0.70, yBot: 0.73, wTop: 0.60, yTop: 0.76, crown: 0.014 },
+  ], {
+    glassMat: mats.glassMat,
+    pillarMat: mats.carbonMat,
+    roofMat: mats.carbonMat,
+    registerMesh,
+  });
+  chassis.add(canopy);
+
+  // Signature carbon roof snorkel air scoop!
+  const snorkel = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.11, 0.62, 2, 0.03), mats.carbonMat);
+  snorkel.position.set(0, 1.20, -0.34);
+  chassis.add(registerMesh(snorkel));
+
+  // High swan-neck P1 GTR hypercar rear wing
+  for (const side of [-0.46, 0.46]) {
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.48, 0.24), mats.carbonMat);
+    pylon.position.set(side, 1.11, -2.06);
+    pylon.rotation.x = -0.22;
+    chassis.add(registerMesh(pylon));
+  }
+  const p1Wing = new THREE.Mesh(new RoundedBoxGeometry(2.02, 0.052, 0.36, 2, 0.02), mats.paintMat);
+  p1Wing.position.set(0, 1.35, -2.14);
+  p1Wing.rotation.x = 0.08;
+  chassis.add(registerMesh(p1Wing));
+
+  for (const side of [-1, 1]) {
+    // Deep door carbon air channels
+    const doorChan = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.92), mats.carbonMat);
+    doorChan.position.set(side * 0.90, 0.56, -0.35);
+    chassis.add(doorChan);
+
+    // Boomerang / crescent McLaren LED headlights (seated flush into fender slope)
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.032, 0.065), mats.headlightMat);
+    hl.position.set(side * 0.60, 0.485, 2.04);
+    hl.rotation.set(0.42, side * 0.34, side * -0.22);
+    chassis.add(hl);
+
+    // Sweeping rear LED light blade around giant rear mesh
+    const tlBlade = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.026, 0.04), mats.haloMat);
+    tlBlade.position.set(side * 0.54, 0.72, -2.26);
+    tlBlade.rotation.z = side * 0.14;
+    chassis.add(tlBlade);
+  }
+
+  const rMesh = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.36, 0.07), mats.grilleMat);
+  rMesh.position.set(0, 0.58, -2.22);
+  chassis.add(rMesh);
+  addPlate(chassis, textures.licensePlates?.mclaren_p1, 0.44, -2.26);
+
+  // Giant iconic central hexagonal P1 Inconel exhaust!
+  const centerPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.24, 6).rotateX(Math.PI / 2), mats.titaniumMat);
+  centerPipe.position.set(0, 0.66, -2.24);
+  chassis.add(centerPipe);
+  const centerGlow = new THREE.Mesh(new THREE.CircleGeometry(0.092, 6), mats.exhaustGlowMat);
+  centerGlow.position.set(0, 0.66, -2.362);
+  centerGlow.rotation.y = Math.PI;
+  chassis.add(centerGlow);
+  const fl = new THREE.Mesh(mats.flameConeGeo, mats.flameOuterMat);
+  fl.scale.set(1.35, 1.35, 1.25);
+  fl.position.set(0, 0.66, -2.86);
+  fl.visible = false;
+  chassis.add(fl);
+  const anc = new THREE.Object3D();
+  anc.position.set(0, 0.66, -2.40);
+  chassis.add(anc);
+
+  const cockpit = buildCockpitInterior(mats.spec, mats, { seatZ: -0.14, floorY: 0.30, dashZ: 0.54, dashY: 0.74 });
+  chassis.add(cockpit.group);
+  const wipers = addCommonTrim(chassis, mats, { mirrorX: 0.91, mirrorY: 0.85, mirrorZ: 0.56, handleY: 0.72, handleZ: -0.16, wiperY: 0.81, wiperZ: 0.94 });
+
+  return { wheelCoords, exhaustAnchors: [anc], turboFlames: [fl], cockpit, wipers, wheelStyle: 'mclaren_p1' };
+}
+
+// =========================================================================
 // MAIN EXPORT
 // =========================================================================
 export function buildCarModel(spec, textures, { csm = null } = {}) {
@@ -1166,15 +1676,15 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
       metalness: 0.04,
     }),
     glassMat: new THREE.MeshPhysicalMaterial({
-      color: 0x0b1522,
-      metalness: 0.08,
-      roughness: 0.035,
+      color: 0x07101c,
+      metalness: 0.12,
+      roughness: 0.03,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.02,
+      clearcoatRoughness: 0.015,
       reflectivity: 1.0,
       transparent: true,
-      opacity: 0.78,
-      envMapIntensity: 2.2,
+      opacity: 0.82,
+      envMapIntensity: 2.5,
     }),
     clearLensMat: new THREE.MeshPhysicalMaterial({
       color: 0xeef4ff,
@@ -1241,9 +1751,9 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
     }),
     tireMat: new THREE.MeshStandardMaterial({
       map: textures.tireTread,
-      color: 0x26282e,
-      roughness: 0.86,
-      metalness: 0.05,
+      color: 0x1e2026,
+      roughness: 0.90,
+      metalness: 0.04,
     }),
     sidewallMat: new THREE.MeshStandardMaterial({
       map: textures.tireSidewall || null,
@@ -1299,6 +1809,10 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
   else if (spec.id === 'huracan') built = buildLamborghiniHuracan(chassis, mats, textures, registerMesh);
   else if (spec.id === 'f40') built = buildFerrariF40(chassis, mats, textures, registerMesh);
   else if (spec.id === 'bmw_m5') built = buildBmwM5(chassis, mats, textures, registerMesh);
+  else if (spec.id === 'chiron') built = buildBugattiChiron(chassis, mats, textures, registerMesh);
+  else if (spec.id === 'amg_gt') built = buildAmgGtBlack(chassis, mats, textures, registerMesh);
+  else if (spec.id === 'audi_r8') built = buildAudiR8(chassis, mats, textures, registerMesh);
+  else if (spec.id === 'mclaren_p1') built = buildMcLarenP1(chassis, mats, textures, registerMesh);
   else built = buildPorsche911(chassis, mats, textures, registerMesh);
 
   // Single lightweight additive radial Underglow Neon plane under chassis (zero extra lights!)
@@ -1323,7 +1837,9 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
     polygonOffset: true,
     polygonOffsetFactor: -1,
   });
-  const underglowGeo = new THREE.PlaneGeometry(spec.id === 'bmw_m5' ? 3.05 : 2.9, spec.id === 'bmw_m5' ? 5.65 : 5.25);
+  const ugW = (spec.id === 'bmw_m5' || spec.id === 'chiron' || spec.id === 'amg_gt') ? 3.10 : 2.9;
+  const ugL = (spec.id === 'bmw_m5' || spec.id === 'chiron') ? 5.65 : 5.30;
+  const underglowGeo = new THREE.PlaneGeometry(ugW, ugL);
   underglowGeo.rotateX(-Math.PI / 2);
   const underglowMesh = new THREE.Mesh(underglowGeo, underglowMat);
   underglowMesh.position.y = 0.022;
@@ -1405,9 +1921,11 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
   blobCanvas.width = 128;
   blobCanvas.height = 256;
   const bCtx = blobCanvas.getContext('2d');
-  const g = bCtx.createRadialGradient(64, 128, 22, 64, 128, 122);
-  g.addColorStop(0, 'rgba(0,0,0,0.94)');
-  g.addColorStop(0.60, 'rgba(0,0,0,0.56)');
+  // Two-stage heavy chassis-core AO contact shadow + soft feathered penumbra
+  const g = bCtx.createRadialGradient(64, 128, 16, 64, 128, 122);
+  g.addColorStop(0, 'rgba(0,0,0,0.98)');
+  g.addColorStop(0.46, 'rgba(0,0,0,0.82)');
+  g.addColorStop(0.76, 'rgba(0,0,0,0.34)');
   g.addColorStop(1, 'rgba(0,0,0,0.0)');
   bCtx.fillStyle = g;
   bCtx.fillRect(0, 0, 128, 256);
@@ -1418,7 +1936,7 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
       map: blobTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.90,
+      opacity: 0.94,
       polygonOffset: true,
       polygonOffsetFactor: -2,
     })
@@ -1432,7 +1950,7 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
   const tireShadowMat = new THREE.MeshBasicMaterial({
     color: 0x000000,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.86,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -3,
