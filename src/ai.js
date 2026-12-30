@@ -189,6 +189,14 @@ export class TrafficSystem {
     this.group.visible = !!active;
   }
 
+  setTrack(newTrack) {
+    if (!newTrack) return;
+    this.track = newTrack;
+    for (const v of this.vehicles) {
+      this._placeVehicle(v);
+    }
+  }
+
   update(dt, time, playerCar, crashFX = null, audio = null) {
     if (!this.group.visible) return;
     this._nearMissCooldown = Math.max(0, this._nearMissCooldown - dt);

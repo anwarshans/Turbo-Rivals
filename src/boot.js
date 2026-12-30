@@ -41,7 +41,7 @@ if (ps5Code) {
   document.getElementById('game-canvas')?.classList.add('hidden');
   document.body.classList.add('ps5-standalone');
 
-  import('./ps5Controller.js?v=30')
+  import('./ps5Controller.js?v=31')
     .then(({ PS5ControllerUI }) => {
       window.__hideBootLoader?.();
       const ui = new PS5ControllerUI({
@@ -57,7 +57,7 @@ if (ps5Code) {
       showBootError(err);
     });
 } else {
-  import('./main.js?v=30').catch((err) => {
+  import('./main.js?v=31').catch((err) => {
     console.error('Turbo Rivals boot failed:', err);
     showBootError(err);
   });

@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=30" />
+  <link rel="stylesheet" href="./styles.css?v=31" />
   <script type="importmap">
     {
       "imports": {
@@ -639,6 +639,10 @@
             <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M12 36 C16 14 38 10 52 22 C66 34 74 8 88 18 C96 28 84 48 64 46 C44 44 30 52 12 36 Z" /></svg>
             <div class="t-info"><strong>DESERT</strong><span>MOAB, USA</span></div>
           </button>
+          <button data-track="autobahn" class="track-hero-card">
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M12 18 L88 18 C96 18 96 38 88 38 L12 38 C4 38 4 18 12 18 Z" /></svg>
+            <div class="t-info"><strong>HYPER STRAIGHT</strong><span>AUTOBAHN · 2 TURNS · 6.8 KM</span></div>
+          </button>
         </div>
 
         <div class="sr-opt-row" style="margin-top:4px;">
@@ -862,12 +866,36 @@
           </div>
         </div>
         <div class="modal-actions row ps5-host-actions">
+          <button id="btn-ps5-host-showoff" class="btn-secondary ps5-btn-showoff" type="button">🔥 SHOW-OFF STAGE</button>
           <button id="btn-ps5-host-garage" class="btn-secondary" type="button">GARAGE / SETUP</button>
           <button id="btn-ps5-host-start" class="btn-primary ps5-btn-blue" type="button">START RACE</button>
           <button id="btn-ps5-host-stop" class="btn-ghost" type="button">STOP HOST</button>
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- FULL-SCREEN PS5 CAR-MEET SHOW-OFF STAGE HUD (Host Screen) -->
+  <div id="ps5-showoff-hud" class="ps5-showoff-hud hidden">
+    <div class="so-topbar">
+      <div class="so-brand">
+        <span class="ps5-dot"></span>
+        <div>
+          <div class="so-kicker">PS5 CAR-MEET LOBBY</div>
+          <div id="so-title" class="so-title">SHOW-OFF STAGE · ----</div>
+        </div>
+      </div>
+      <div id="so-track-pill" class="so-track-pill">HYPER STRAIGHT</div>
+      <div class="so-top-actions">
+        <button id="btn-so-neon" class="sr-tool-btn" type="button">NEON MOOD</button>
+        <button id="btn-so-lights-all" class="sr-tool-btn" type="button">LIGHTS ALL</button>
+        <button id="btn-so-rev-all" class="sr-tool-btn sr-rev-btn" type="button">🔥 REV ALL</button>
+        <button id="btn-so-start" class="btn-primary ps5-btn-blue so-start-btn" type="button">START RACE</button>
+        <button id="btn-so-back" class="sr-tool-btn" type="button">BACK</button>
+      </div>
+    </div>
+    <div class="so-hint">USE YOUR PHONE TO SHOW OFF LIGHTS, SILENCER FLAMES, NEON &amp; PAINTS · DRAG TO ORBIT</div>
+    <div id="so-driver-cards" class="so-driver-cards"></div>
   </div>
 
   <!-- FULL-SCREEN PS5 DUALSENSE PHONE CONTROLLER -->
@@ -958,18 +986,33 @@
         <!-- Center DualSense Touchpad (Live Telemetry & Couch Controls) -->
         <div class="ps5-touchpad">
           <div id="ps5-tp-menu" class="ps5-tp-panel">
-            <div class="ps5-tp-kicker">CONSOLE LOBBY</div>
+            <div class="ps5-tp-kicker" id="ps5-tp-kicker">SHOW-OFF &amp; GARAGE</div>
+            <div id="ps5-car-preview" class="ps5-car-stage"></div>
+            <div class="ps5-car-info">
+              <div id="ps5-tp-car-title" class="ps5-car-title">FERRARI F40</div>
+              <div id="ps5-tp-car-meta" class="ps5-car-meta">471 HP · 324 KM/H · 3.7s</div>
+            </div>
             <div class="ps5-tp-row">
               <button id="ps5-tp-car-prev" class="ps5-tp-arrow" type="button">‹</button>
-              <span id="ps5-tp-car" class="ps5-tp-val">PORSCHE 911</span>
+              <span id="ps5-tp-car" class="ps5-tp-val">F40</span>
               <button id="ps5-tp-car-next" class="ps5-tp-arrow" type="button">›</button>
+              <button id="ps5-so-paint" class="ps5-so-mini" type="button">🎨 PAINT</button>
+            </div>
+            <div class="ps5-so-actions">
+              <button id="ps5-so-lights" class="ps5-so-btn lights" type="button">💡 LIGHTS</button>
+              <button id="ps5-so-rev" class="ps5-so-btn rev" type="button">🔥 REV</button>
+              <button id="ps5-so-neon" class="ps5-so-btn neon" type="button">⚡ NEON</button>
+              <button id="ps5-so-ready" class="ps5-so-btn ready" type="button">✓ READY</button>
             </div>
             <div class="ps5-tp-row">
               <button id="ps5-tp-track-prev" class="ps5-tp-arrow" type="button">‹</button>
               <span id="ps5-tp-track" class="ps5-tp-val">COASTAL</span>
               <button id="ps5-tp-track-next" class="ps5-tp-arrow" type="button">›</button>
             </div>
-            <button id="ps5-tp-mode-toggle" class="ps5-tp-chip" type="button">MODE: <span id="ps5-tp-mode">2P SPLIT</span></button>
+            <div class="ps5-tp-dual">
+              <button id="ps5-so-stage" class="ps5-tp-chip" type="button">STAGE</button>
+              <button id="ps5-tp-mode-toggle" class="ps5-tp-chip" type="button"><span id="ps5-tp-mode">2P SPLIT</span></button>
+            </div>
             <button id="ps5-tp-start" class="ps5-tp-start-btn" type="button">START RACE</button>
           </div>
 
@@ -1229,6 +1272,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/boot.js?v=30"></script>
+  <script type="module" src="./src/boot.js?v=31"></script>
 </body>
 </html>

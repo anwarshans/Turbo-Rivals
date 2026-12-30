@@ -3764,3 +3764,313 @@ body.ps5-standalone {
 .btn-ps5-mode {
   padding: 6px 18px;
 }
+
+/* =====================================================================
+   HYPER STRAIGHT HERO CARD, PS5 SHOW-OFF STAGE & PHONE CAR SHOWCASE (v31)
+   ===================================================================== */
+.sr-right .sr-track-grid .track-hero-card {
+  grid-column: span 2;
+  flex-direction: row;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-color: rgba(56, 189, 248, 0.42);
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.24), rgba(15, 23, 42, 0.72));
+}
+.sr-right .sr-track-grid .track-hero-card .track-svg {
+  width: 68px;
+  height: 24px;
+}
+.sr-right .sr-track-grid .track-hero-card.active {
+  border-color: #38bdf8;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(0, 112, 209, 0.28));
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+}
+
+.ps5-btn-showoff {
+  border-color: rgba(255, 118, 46, 0.65) !important;
+  color: #ffc299 !important;
+}
+.ps5-btn-showoff:hover {
+  background: rgba(255, 118, 46, 0.22) !important;
+  color: #fff !important;
+}
+
+/* Host Show-Off Stage Full-Screen HUD */
+.ps5-showoff-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding:
+    max(14px, env(safe-area-inset-top))
+    max(18px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(18px, env(safe-area-inset-left));
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 46%, rgba(4,6,12,0.58) 100%);
+}
+.so-topbar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.so-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.so-kicker {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: #38bdf8;
+}
+.so-title {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  color: #fff;
+  line-height: 1;
+}
+.so-track-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(11, 16, 26, 0.84);
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  color: #bae6fd;
+}
+.so-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.so-start-btn {
+  padding: 8px 18px !important;
+  font-size: 13px !important;
+}
+.so-hint {
+  margin-top: auto;
+  text-align: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: rgba(255, 255, 255, 0.58);
+  margin-bottom: 8px;
+}
+.so-driver-cards {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  max-width: 1040px;
+  width: 100%;
+  margin: 0 auto;
+}
+.so-card {
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: rgba(10, 14, 22, 0.86);
+  backdrop-filter: blur(14px);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.so-card.p1 { border-left: 4px solid #e63946; }
+.so-card.p2 { border-left: 4px solid #2ea8ff; }
+.so-card.p3 { border-left: 4px solid #22c55e; }
+.so-card.p4 { border-left: 4px solid #f59e0b; }
+.so-card.revving {
+  border-color: #ff762e;
+  box-shadow: 0 0 24px rgba(255, 118, 46, 0.45);
+}
+.so-card.ready {
+  border-color: #4ade80;
+  box-shadow: 0 0 20px rgba(74, 222, 128, 0.28);
+}
+.so-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.so-card-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #fff;
+}
+.so-card-car {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gold-bright);
+}
+.so-card-badges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.so-badge {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.72);
+}
+.so-badge.on { background: rgba(250, 204, 21, 0.24); color: #fef08a; }
+.so-badge.fire { background: rgba(255, 94, 0, 0.34); color: #fed7aa; }
+.so-badge.ok { background: rgba(34, 197, 94, 0.26); color: #bbf7d0; }
+
+/* Phone Controller Full-Width Lobby Car Showcase Mode */
+.ps5-pad-view.lobby-mode .ps5-hand-left,
+.ps5-pad-view.lobby-mode .ps5-hand-right,
+.ps5-pad-view.lobby-mode .ps5-tp-footer {
+  display: none;
+}
+.ps5-pad-view.lobby-mode .ps5-pad-body {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+.ps5-pad-view.lobby-mode .ps5-touchpad {
+  max-width: 540px;
+  width: 100%;
+  margin: 0 auto;
+  justify-content: center;
+  padding: 12px 14px;
+}
+
+.ps5-car-stage {
+  width: 100%;
+  height: clamp(108px, 24vh, 160px);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 50% 68%, rgba(56, 189, 248, 0.14), transparent 62%),
+    linear-gradient(180deg, #0b1019 0%, #141a26 74%, #090c12 100%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 2px 6px;
+}
+.ps5-car-svg {
+  width: 100%;
+  height: 100%;
+  max-width: 360px;
+}
+.ps5-car-svg.revving .car-svg-body {
+  animation: carShakeRev 0.08s linear infinite;
+}
+@keyframes carShakeRev {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(0.7px, -0.7px); }
+  50% { transform: translate(-0.7px, 0.5px); }
+  75% { transform: translate(0.5px, 0.7px); }
+  100% { transform: translate(0, 0); }
+}
+.so-flame-anim {
+  transform-origin: center right;
+  animation: flameFlicker 0.1s ease-in-out infinite alternate;
+}
+@keyframes flameFlicker {
+  from { opacity: 0.78; transform: scaleX(0.88) scaleY(0.92); }
+  to { opacity: 1.0; transform: scaleX(1.16) scaleY(1.08); }
+}
+
+.ps5-car-info {
+  text-align: center;
+  margin-top: -2px;
+}
+.ps5-car-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  color: #fff;
+  line-height: 1.05;
+}
+.ps5-car-meta {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.ps5-so-actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.ps5-so-btn {
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  border-radius: 9px;
+  padding: 9px 4px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.ps5-so-btn:active { transform: scale(0.94); }
+.ps5-so-btn.rev {
+  border-color: rgba(255, 118, 46, 0.65);
+  background: rgba(255, 118, 46, 0.22);
+  color: #ffd0b0;
+}
+.ps5-so-btn.lights.active {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.26);
+  color: #fef08a;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.35);
+}
+.ps5-so-btn.neon.active {
+  border-color: #00e5ff;
+  background: rgba(0, 229, 255, 0.22);
+  color: #a5f3fc;
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.32);
+}
+.ps5-so-btn.ready.active {
+  border-color: #4ade80;
+  background: rgba(34, 197, 94, 0.30);
+  color: #dcfce7;
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.35);
+}
+.ps5-so-mini {
+  cursor: pointer;
+  border: 1px solid rgba(232, 184, 90, 0.52);
+  background: rgba(232, 184, 90, 0.16);
+  color: var(--gold-bright);
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.ps5-tp-chip.active {
+  border-color: #ff762e;
+  background: rgba(255, 118, 46, 0.24);
+  color: #ffd0b0;
+}

@@ -1503,24 +1503,25 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
   }
 
   function triggerShowroomRev() {
-    showroomRevTimer = 0.85;
+    showroomRevTimer = 1.15;
   }
 
   function updateShowroomFx(dt) {
     if (showroomRevTimer > 0) {
       showroomRevTimer = Math.max(0, showroomRevTimer - dt);
-      const t = showroomRevTimer / 0.85;
-      // Realistic engine torque rock + brief rev exhaust flame pops!
-      const rock = Math.sin(t * Math.PI * 5.0) * 0.018 * t;
+      const t = showroomRevTimer / 1.15;
+      // Dramatic V8/V10 engine torque rock + vivid orange-to-cyan exhaust backfire flames!
+      const rock = Math.sin(t * Math.PI * 7.0) * 0.028 * t;
       chassis.rotation.z = rock;
-      chassis.rotation.x = -0.01 * t;
-      const flash = showroomRevTimer > 0.14 && Math.sin(showroomRevTimer * 48) > 0.15;
-      mats.flameOuterMat.color.setHex(0xff8c1a);
-      mats.exhaustGlowMat.color.setHex(flash ? 0xffbb33 : 0xff6a1a);
-      const fScale = flash ? (0.48 + Math.random() * 0.42) : 0;
+      chassis.rotation.x = -0.016 * t;
+      const flash = showroomRevTimer > 0.12 && Math.sin(showroomRevTimer * 52) > 0.05;
+      const cyanPop = Math.sin(showroomRevTimer * 36) > 0.58;
+      mats.flameOuterMat.color.setHex(cyanPop ? 0x00d9ff : 0xff7b1a);
+      mats.exhaustGlowMat.color.setHex(flash ? (cyanPop ? 0x66f2ff : 0xffcc44) : 0xff6212);
+      const fScale = flash ? (0.72 + Math.random() * 0.65) : 0;
       for (const fl of built.turboFlames) {
         fl.visible = flash;
-        if (flash) fl.scale.set(0.9, 0.9, fScale);
+        if (flash) fl.scale.set(1.0 + Math.random() * 0.25, 1.0 + Math.random() * 0.25, fScale);
       }
       if (showroomRevTimer === 0) {
         chassis.rotation.set(0, 0, 0);
@@ -1528,6 +1529,88 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
         for (const fl of built.turboFlames) fl.visible = false;
       }
     }
+  }
+
+  // Floating Overhead Driver Name + Live Position Badge (THREE.Sprite stays upright!)
+  const badgeCanvas = document.createElement('canvas');
+  badgeCanvas.width = 320;
+  badgeCanvas.height = 84;
+  const badgeCtx = badgeCanvas.getContext('2d');
+  const badgeTex = new THREE.CanvasTexture(badgeCanvas);
+  badgeTex.colorSpace = THREE.SRGBColorSpace;
+  const badgeMat = new THREE.SpriteMaterial({
+    map: badgeTex,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+  });
+  const badgeSprite = new THREE.Sprite(badgeMat);
+  badgeSprite.position.set(0, 2.28, 0);
+  badgeSprite.scale.set(2.55, 0.67, 1);
+  badgeSprite.visible = false;
+  badgeSprite.renderOrder = 20;
+  root.add(badgeSprite);
+  let lastBadgeKey = '';
+
+  function setOverheadTag(name, place, accentHex = '#e8b85a', visible = true) {
+    badgeSprite.visible = !!visible;
+    if (!visible) return;
+    const rankStr = String(place || '').toUpperCase();
+    const nm = String(name || 'DRIVER').toUpperCase().slice(0, 14);
+    const key = `${rankStr}|${nm}|${accentHex}`;
+    if (key === lastBadgeKey) return;
+    lastBadgeKey = key;
+
+    const ctx = badgeCtx;
+    ctx.clearRect(0, 0, 320, 84);
+    const isFirst = rankStr === '1ST' || rankStr.includes('READY');
+    const pillBg = 'rgba(10, 14, 22, 0.88)';
+    const strokeCol = isFirst ? '#ffd980' : accentHex;
+
+    // Rounded backdrop pill
+    ctx.fillStyle = pillBg;
+    ctx.beginPath();
+    ctx.roundRect(14, 10, 292, 54, 27);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = strokeCol;
+    ctx.stroke();
+
+    // Small downward pointer triangle
+    ctx.fillStyle = strokeCol;
+    ctx.beginPath();
+    ctx.moveTo(150, 64);
+    ctx.lineTo(170, 64);
+    ctx.lineTo(160, 79);
+    ctx.closePath();
+    ctx.fill();
+
+    // Rank/Status badge box on left
+    const hasRank = rankStr.length > 0;
+    if (hasRank) {
+      ctx.fillStyle = strokeCol;
+      ctx.beginPath();
+      ctx.roundRect(22, 18, 76, 38, 19);
+      ctx.fill();
+      ctx.fillStyle = '#0c0f14';
+      ctx.font = '900 22px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(rankStr.slice(0, 6), 60, 38);
+    }
+
+    // Driver name text
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '900 24px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = hasRank ? 'left' : 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(nm, hasRank ? 112 : 160, 38, hasRank ? 182 : 264);
+
+    badgeTex.needsUpdate = true;
+  }
+
+  function setBadgeLayer(layerNum) {
+    badgeSprite.layers.set(layerNum);
   }
 
   function setSpoilerStyle(style = 'stock') {
@@ -1639,6 +1722,8 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
     setUnderglow,
     triggerShowroomRev,
     updateShowroomFx,
+    setOverheadTag,
+    setBadgeLayer,
     setSpoilerStyle,
     setHeadlightsOn,
     setDriverVisible,

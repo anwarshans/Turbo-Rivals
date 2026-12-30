@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { buildCarModel } from './car.js?v=30';
-import { loadVehicleGLB } from './modelLoader.js?v=30';
+import { buildCarModel } from './car.js?v=31';
+import { loadVehicleGLB } from './modelLoader.js?v=31';
 
 const CAMERA_PRESETS = {
   hero:  { yaw: 0.64, pitch: 0.15, dist: 5.45, yOff: 0.56, label: 'HERO' },
@@ -138,12 +138,13 @@ export class ShowroomStage {
     this.activePointers = new Map();
     this.pinchStartDist = 0;
 
-    // Staging state
+    // Staging state (supports up to 4 cars in PS5 Show-Off V-formation!)
     this.mood = 'studio';
     this.mode = 'multi';
     this.focus = 'both';
     this.lightsOn = false;
-    this.slots = [null, null]; // [{ specId, carModel }]
+    this.slotLightsOn = [false, false, false, false];
+    this.slots = [null, null, null, null]; // [{ specId, carModel }]
 
     // Bake procedural HDR PMREM environments for all 4 lighting moods
     this.pmrem = new THREE.PMREMGenerator(renderer);
@@ -457,6 +458,32 @@ export class ShowroomStage {
     this.twinRings.add(d1, r1, d2, r2);
     this.scene.add(this.twinRings);
 
+    // 4-Car PS5 Show-Off Stage V-Formation metallic plinths (P1 crimson, P2 cobalt, P3 emerald, P4 amber)
+    this.showoffStage = new THREE.Group();
+    const showoffCols = [0xe63946, 0x2ea8ff, 0x22c55e, 0xf59e0b];
+    const showoffCoords = [
+      [-4.15, 1.15, 0.42],
+      [-1.38, -0.35, 0.16],
+      [1.38, -0.35, -0.16],
+      [4.15, 1.15, -0.42],
+    ];
+    this.showoffPlinths = [];
+    for (let i = 0; i < 4; i++) {
+      const grp = new THREE.Group();
+      const [px, pz] = showoffCoords[i];
+      const disc = new THREE.Mesh(twinDiscGeo, podiumMat);
+      disc.position.y = -0.034;
+      disc.receiveShadow = true;
+      const ring = new THREE.Mesh(ringGeoT, new THREE.MeshBasicMaterial({ color: showoffCols[i], transparent: true, opacity: 0.85 }));
+      ring.position.y = 0.005;
+      grp.add(disc, ring);
+      grp.position.set(px, 0, pz);
+      this.showoffStage.add(grp);
+      this.showoffPlinths.push(grp);
+    }
+    this.showoffStage.visible = false;
+    this.scene.add(this.showoffStage);
+
     // Subtle atmospheric studio dust motes (single additive Points draw call)
     const moteCount = 60;
     const motePos = new Float32Array(moteCount * 3);
@@ -480,21 +507,26 @@ export class ShowroomStage {
     this.dustMotes = new THREE.Points(moteGeo, this.dustMat);
     this.scene.add(this.dustMotes);
 
-    // Soft twin headlight floor glow pools (shown when headlights are toggled ON!)
-    this.headlightPoolMat = new THREE.MeshBasicMaterial({
-      color: 0xfff0cc,
-      transparent: true,
-      opacity: 0.0,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
+    // Soft twin headlight floor glow pools (independent per slot for Show-Off Stage!)
     const poolGeo = new THREE.PlaneGeometry(2.4, 4.4);
     poolGeo.rotateX(-Math.PI / 2);
-    this.lightPools = [
-      new THREE.Mesh(poolGeo, this.headlightPoolMat),
-      new THREE.Mesh(poolGeo, this.headlightPoolMat),
-    ];
-    this.lightPools.forEach((p) => { p.position.y = 0.012; this.scene.add(p); });
+    this.lightPoolMats = [];
+    this.lightPools = [];
+    for (let i = 0; i < 4; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xfff0cc,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const mesh = new THREE.Mesh(poolGeo, mat);
+      mesh.position.y = 0.012;
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.lightPoolMats.push(mat);
+      this.lightPools.push(mesh);
+    }
   }
 
   _getPinchDist() {
@@ -622,10 +654,23 @@ export class ShowroomStage {
 
   setLightsOn(on) {
     this.lightsOn = !!on;
-    this.slots.forEach((slot) => {
-      if (slot?.carModel?.setHeadlightsOn) slot.carModel.setHeadlightsOn(this.lightsOn);
-    });
-    this.headlightPoolMat.opacity = this.lightsOn ? (this.mood === 'night' ? 0.34 : 0.16) : 0.0;
+    for (let i = 0; i < 4; i++) {
+      this.slotLightsOn[i] = this.lightsOn;
+      this.slots[i]?.carModel?.setHeadlightsOn?.(this.lightsOn);
+      if (this.lightPoolMats[i]) {
+        this.lightPoolMats[i].opacity = this.lightsOn ? (this.mood === 'night' || this.mood === 'neon' ? 0.36 : 0.16) : 0.0;
+      }
+    }
+  }
+
+  setSlotLights(slotIdx, on) {
+    if (slotIdx < 0 || slotIdx >= 4) return;
+    const isOn = !!on;
+    this.slotLightsOn[slotIdx] = isOn;
+    this.slots[slotIdx]?.carModel?.setHeadlightsOn?.(isOn);
+    if (this.lightPoolMats[slotIdx]) {
+      this.lightPoolMats[slotIdx].opacity = isOn ? (this.mood === 'night' || this.mood === 'neon' ? 0.42 : 0.22) : 0.0;
+    }
   }
 
   toggleLights() {
@@ -657,13 +702,19 @@ export class ShowroomStage {
   }
 
   triggerRev(slotIdx = 0) {
-    const s = this.slots[slotIdx] || this.slots[0];
-    s?.carModel?.triggerShowroomRev?.();
+    const s = this.slots[slotIdx];
+    if (s?.carModel?.triggerShowroomRev) s.carModel.triggerShowroomRev();
   }
 
   setFocus(focus) {
     this.focus = focus;
-    if (this.mode === 'single') {
+    if (this.mode === 'showoff') {
+      const cnt = this.slots.filter(Boolean).length;
+      this.desiredLookTarget.set(0, 0.72, cnt >= 3 ? 0.25 : 0.1);
+      this.targetDist = cnt <= 1 ? 5.5 : (cnt === 2 ? 7.8 : 10.6);
+      this.targetYaw = 0.08;
+      this.targetPitch = 0.16;
+    } else if (this.mode === 'single') {
       this.desiredLookTarget.set(0, 0.56, 0);
       this.targetDist = Math.min(this.targetDist, 6.2);
     } else if (focus === 'p1') {
@@ -684,15 +735,23 @@ export class ShowroomStage {
   }
 
   /**
-   * Synchronizes the 1P or 2P staged cars. Rebuilds geometry only when car spec ID changes;
-   * updates paint instantaneously with zero stutter!
+   * Synchronizes 1P, 2P, or 1–4P PS5 Show-Off V-formation staged cars.
    */
-  syncCars({ mode, specs, paints, customs, focus }) {
+  syncCars({ mode, specs, paints, customs, focus, count: countOverride = null, slotLights = null, slotBadges = null }) {
     const modeChanged = this.mode !== mode;
     this.mode = mode;
 
-    if (this.singleStage) this.singleStage.visible = mode === 'single';
-    this.twinRings.visible = mode === 'multi';
+    const isShowoff = mode === 'showoff';
+    const count = isShowoff
+      ? Math.max(1, Math.min(4, countOverride || specs.length || 1))
+      : (mode === 'single' ? 1 : 2);
+
+    if (this.singleStage) this.singleStage.visible = mode === 'single' || (isShowoff && count === 1);
+    this.twinRings.visible = mode === 'multi' || (isShowoff && count === 2);
+    if (this.showoffStage) {
+      this.showoffStage.visible = isShowoff && count >= 3;
+      this.showoffPlinths.forEach((p, idx) => { p.visible = idx < count; });
+    }
 
     // Tint podium LED ring to match active car accent (or cyan in Neon mood!)
     const activeSpec = specs[mode === 'single' ? 0 : (focus === 'p2' ? 1 : 0)];
@@ -701,22 +760,29 @@ export class ShowroomStage {
       else this.targetAccentColor.set(activeSpec.accent || '#e8b85a');
     }
 
-    const count = mode === 'single' ? 1 : 2;
     const env = this.envMaps[this.mood] || this.envMaps.studio;
+    const vFormation = [
+      [-4.15, 1.15, 0.42],
+      [-1.38, -0.35, 0.16],
+      [1.38, -0.35, -0.16],
+      [4.15, 1.15, -0.42],
+    ];
 
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 4; i++) {
       if (i >= count) {
         if (this.slots[i]?.carModel) {
           this.scene.remove(this.slots[i].carModel.root);
           this.slots[i] = null;
         }
-        this.lightPools[i].visible = false;
+        if (this.lightPools[i]) this.lightPools[i].visible = false;
         continue;
       }
 
       const spec = specs[i];
+      if (!spec) continue;
       const paint = paints[i] || spec;
       const cust = customs && customs[i] ? customs[i] : null;
+      const lightsHere = Array.isArray(slotLights) ? !!slotLights[i] : this.lightsOn;
 
       if (!this.slots[i] || this.slots[i].specId !== spec.id) {
         if (this.slots[i]?.carModel) this.scene.remove(this.slots[i].carModel.root);
@@ -727,7 +793,7 @@ export class ShowroomStage {
         );
         carModel.setDynamicEnvMap(env);
         carModel.setDriverVisible(false);
-        carModel.setHeadlightsOn(this.lightsOn);
+        carModel.setHeadlightsOn(lightsHere);
         this.scene.add(carModel.root);
         this.slots[i] = { specId: spec.id, carModel };
         this.pulseTimer = 0.65;
@@ -745,7 +811,11 @@ export class ShowroomStage {
         }
       } else {
         this.slots[i].carModel.setPaint(paint.paintColor, paint.flakeColor);
-        this.slots[i].carModel.setHeadlightsOn(this.lightsOn);
+        this.slots[i].carModel.setHeadlightsOn(lightsHere);
+      }
+      this.slotLightsOn[i] = lightsHere;
+      if (this.lightPoolMats[i]) {
+        this.lightPoolMats[i].opacity = lightsHere ? (this.mood === 'night' || this.mood === 'neon' ? 0.42 : 0.22) : 0.0;
       }
 
       // Live Garage customization (Finish, Rim Color, Calipers, Spoiler, Underglow)
@@ -758,21 +828,37 @@ export class ShowroomStage {
         cm.setUnderglow?.(cust.underglowHex);
       }
 
+      // Floating overhead name/ready tag in Show-Off Stage!
+      const b = Array.isArray(slotBadges) ? slotBadges[i] : null;
+      if (isShowoff && b) {
+        cm.setOverheadTag?.(b.name, b.tag, b.accent, true);
+        cm.setBadgeLayer?.(0);
+      } else {
+        cm.setOverheadTag?.('', '', '#e8b85a', false);
+      }
+
       // Position and angle neatly on studio floor
-      const root = this.slots[i].carModel.root;
-      if (mode === 'single') {
+      const root = cm.root;
+      if (count === 1) {
         root.position.set(0, 0, 0);
         root.rotation.set(0, -0.04, 0);
         this.lightPools[i].visible = true;
         this.lightPools[i].position.set(0, 0.012, 3.85);
         this.lightPools[i].rotation.y = -0.04;
-      } else {
+      } else if (count === 2) {
         const px = i === 0 ? -2.35 : 2.35;
         const rotY = i === 0 ? 0.32 : -0.32;
         root.position.set(px, 0, 0.15);
         root.rotation.set(0, rotY, 0);
         this.lightPools[i].visible = true;
         this.lightPools[i].position.set(px + Math.sin(rotY) * 3.85, 0.012, 0.15 + Math.cos(rotY) * 3.85);
+        this.lightPools[i].rotation.y = rotY;
+      } else {
+        const [px, pz, rotY] = vFormation[i];
+        root.position.set(px, 0, pz);
+        root.rotation.set(0, rotY, 0);
+        this.lightPools[i].visible = true;
+        this.lightPools[i].position.set(px + Math.sin(rotY) * 3.85, 0.012, pz + Math.cos(rotY) * 3.85);
         this.lightPools[i].rotation.y = rotY;
       }
     }

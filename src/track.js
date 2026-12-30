@@ -17,39 +17,58 @@ function mulberry32(seed) {
  * Closed spline with elevation changes, subtle banking, POM asphalt/kerbs/stone walls,
  * sunken reflection lake bowl, grandstands, pit complex, gantry lights, bridges & translucent trees.
  */
-export function buildTrack(scene, textures, { csm = null, quality } = {}) {
+export function buildTrack(scene, textures, { csm = null, quality, layout = 'circuit' } = {}) {
+  const isStraight = layout === 'straight';
   const halfW = RACE_CONFIG.trackWidth * 0.5;
   const kerbW = RACE_CONFIG.kerbWidth;
   const barrierHalfW = halfW + RACE_CONFIG.shoulderWidth;
-  const samples = 420;
+  const samples = isStraight ? 460 : 420;
   const pomMaterials = [];
   const foliageMaterials = [];
 
-  // Control points encircling the central alpine lake near (0, -1.6, 0)
-  // Driving direction: starts at north straight heading +X
-  const controlPoints = [
-    new THREE.Vector3(-90, 2.8, -148),   // Start/Finish straight entry
-    new THREE.Vector3(0, 2.6, -150),     // Start/Finish line (s ≈ 0)
-    new THREE.Vector3(98, 2.8, -148),    // Fast straight toward T1
-    new THREE.Vector3(178, 4.4, -126),   // T1 wide sweeper entry
-    new THREE.Vector3(212, 8.2, -62),    // Climbing eastern bank
-    new THREE.Vector3(198, 13.0, 12),    // Upper cliff overlook
-    new THREE.Vector3(156, 15.2, 68),    // High chicane left
-    new THREE.Vector3(188, 14.5, 132),   // High chicane right exit
-    new THREE.Vector3(122, 11.4, 178),   // Downhill plunge entry
-    new THREE.Vector3(34, 6.2, 172),     // Fast lower sweeper
-    new THREE.Vector3(-42, 3.0, 134),    // Lakeside approach
-    new THREE.Vector3(-118, 2.4, 158),   // Lakeside hairpin exit
-    new THREE.Vector3(-194, 3.4, 114),   // West esses entry
-    new THREE.Vector3(-214, 5.2, 36),    // West bend
-    new THREE.Vector3(-164, 4.2, -26),   // Lakeside close chicane!
-    new THREE.Vector3(-196, 3.4, -92),   // Final sweeper entry
-    new THREE.Vector3(-162, 2.9, -138),  // Back onto main straight
-  ];
+  // Control points: classic lakeside circuit OR elongated Hyper-Straight Autobahn corridor (only 2 wide sweeping end turns!)
+  const controlPoints = isStraight
+    ? [
+        new THREE.Vector3(-360, 2.6, -112),
+        new THREE.Vector3(-180, 2.6, -112),
+        new THREE.Vector3(0, 2.6, -112),
+        new THREE.Vector3(180, 2.8, -112),
+        new THREE.Vector3(360, 3.0, -112),
+        new THREE.Vector3(445, 3.8, -62),
+        new THREE.Vector3(468, 4.2, 0),
+        new THREE.Vector3(445, 3.8, 62),
+        new THREE.Vector3(360, 3.0, 112),
+        new THREE.Vector3(180, 2.8, 112),
+        new THREE.Vector3(0, 2.6, 112),
+        new THREE.Vector3(-180, 2.6, 112),
+        new THREE.Vector3(-360, 3.0, 112),
+        new THREE.Vector3(-445, 3.8, 62),
+        new THREE.Vector3(-468, 4.2, 0),
+        new THREE.Vector3(-445, 3.8, -62),
+      ]
+    : [
+        new THREE.Vector3(-90, 2.8, -148),   // Start/Finish straight entry
+        new THREE.Vector3(0, 2.6, -150),     // Start/Finish line (s ≈ 0)
+        new THREE.Vector3(98, 2.8, -148),    // Fast straight toward T1
+        new THREE.Vector3(178, 4.4, -126),   // T1 wide sweeper entry
+        new THREE.Vector3(212, 8.2, -62),    // Climbing eastern bank
+        new THREE.Vector3(198, 13.0, 12),    // Upper cliff overlook
+        new THREE.Vector3(156, 15.2, 68),    // High chicane left
+        new THREE.Vector3(188, 14.5, 132),   // High chicane right exit
+        new THREE.Vector3(122, 11.4, 178),   // Downhill plunge entry
+        new THREE.Vector3(34, 6.2, 172),     // Fast lower sweeper
+        new THREE.Vector3(-42, 3.0, 134),    // Lakeside approach
+        new THREE.Vector3(-118, 2.4, 158),   // Lakeside hairpin exit
+        new THREE.Vector3(-194, 3.4, 114),   // West esses entry
+        new THREE.Vector3(-214, 5.2, 36),    // West bend
+        new THREE.Vector3(-164, 4.2, -26),   // Lakeside close chicane!
+        new THREE.Vector3(-196, 3.4, -92),   // Final sweeper entry
+        new THREE.Vector3(-162, 2.9, -138),  // Back onto main straight
+      ];
 
   // Shift points so index 0 is right at start/finish straight midpoint
-  const rotated = [...controlPoints.slice(1), controlPoints[0]];
-  const curve = new THREE.CatmullRomCurve3(rotated, true, 'catmullrom', 0.45);
+  const rotated = isStraight ? [...controlPoints.slice(2), ...controlPoints.slice(0, 2)] : [...controlPoints.slice(1), controlPoints[0]];
+  const curve = new THREE.CatmullRomCurve3(rotated, true, 'catmullrom', isStraight ? 0.35 : 0.45);
   const totalLength = curve.getLength();
 
   // Precompute frame data at each station
@@ -374,7 +393,7 @@ export function buildTrack(scene, textures, { csm = null, quality } = {}) {
   });
   pomMaterials.push(grassMat);
 
-  const terrainSize = 980;
+  const terrainSize = isStraight ? 1360 : 980;
   const terrainSegs = 128;
   const tGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, terrainSegs, terrainSegs);
   tGeo.rotateX(-Math.PI / 2);
@@ -408,11 +427,16 @@ export function buildTrack(scene, textures, { csm = null, quality } = {}) {
       Math.sin(x * 0.031 + z * 0.022) * 5.2 +
       Math.cos(x * 0.008 - z * 0.012) * 18;
     const radFromCenter = Math.hypot(x - 10, z - 5);
-    const outerRise = Math.pow(Math.max(0, (radFromCenter - 210) / 210), 1.65) * 92;
-
-    // Carve central sunken alpine lake basin!
-    const lakeFactor = THREE.MathUtils.smoothstep(radFromCenter, 78, 148);
-    let baseY = THREE.MathUtils.lerp(-5.2, 2.0 + hill * 0.55 + outerRise, lakeFactor);
+    let baseY;
+    if (isStraight) {
+      const outerRise = Math.pow(Math.max(0, (radFromCenter - 490) / 240), 1.55) * 95;
+      baseY = 1.15 + hill * 0.18 + outerRise;
+    } else {
+      const outerRise = Math.pow(Math.max(0, (radFromCenter - 210) / 210), 1.65) * 92;
+      // Carve central sunken alpine lake basin!
+      const lakeFactor = THREE.MathUtils.smoothstep(radFromCenter, 78, 148);
+      baseY = THREE.MathUtils.lerp(-5.2, 2.0 + hill * 0.55 + outerRise, lakeFactor);
+    }
 
     // Seamlessly blend terrain firmly under roadbed so track triangles never clip
     if (dist < barrierHalfW + 22) {
@@ -463,7 +487,7 @@ export function buildTrack(scene, textures, { csm = null, quality } = {}) {
 
   for (let r = 0; r <= ridgeSegsR; r++) {
     const rt = r / ridgeSegsR; // 0 = inner base, 0.48 = jagged crest, 1 = outer base
-    const baseRad = 375 + rt * 265;
+    const baseRad = (isStraight ? 560 : 375) + rt * 265;
     for (let a = 0; a <= ridgeSegsA; a++) {
       const ang = (a / ridgeSegsA) * Math.PI * 2;
       // Multi-octave craggy ridge silhouette
@@ -1324,6 +1348,7 @@ export function buildTrack(scene, textures, { csm = null, quality } = {}) {
 
   return {
     group,
+    layout: isStraight ? 'straight' : 'circuit',
     stations,
     samples,
     totalLength,

@@ -5,30 +5,30 @@ import {
   NPC_DIFFICULTIES, NPC_STYLES, NPC_NAMES,
   RIM_COLORS, CALIPER_COLORS, UNDERGLOW_COLORS, TUNING_UPGRADES,
   TIME_OF_DAY_PRESETS, GAME_MODES,
-} from './config.js?v=30';
-import { ProgressionManager, ACHIEVEMENTS } from './progression.js?v=30';
-import { GameModeController } from './gameModes.js?v=30';
-import { loadAllTextures } from './textures.js?v=30';
-import { createAtmosphericSky } from './shaders/sky.js?v=30';
-import { WaterRippleSystem } from './shaders/water.js?v=30';
-import { VolumetricSmokeSystem } from './shaders/volumetricSmoke.js?v=30';
-import { CrashFXSystem } from './shaders/crashFX.js?v=30';
-import { WeatherSystem } from './shaders/weather.js?v=30';
-import { SplitScreenPostProcess } from './shaders/postProcess.js?v=30';
-import { buildTrack } from './track.js?v=30';
-import { buildWorldExtras } from './worldExtras.js?v=30';
-import { buildCarModel } from './car.js?v=30';
-import { ShowroomStage } from './showroom.js?v=30';
-import { loadVehicleGLB } from './modelLoader.js?v=30';
-import { CarPhysics } from './physics.js?v=30';
-import { AIDriver, TrafficSystem } from './ai.js?v=30';
-import { RaceCamera } from './camera.js?v=30';
-import { InputManager, formatKeyCode } from './input.js?v=30';
-import { AudioEngine } from './audio.js?v=30';
-import { HudManager, formatTime } from './hud.js?v=30';
-import { PS5Host } from './ps5Network.js?v=30';
-import { renderQrToSvg } from './qrCode.js?v=30';
-import { PS5ControllerUI } from './ps5Controller.js?v=30';
+} from './config.js?v=31';
+import { ProgressionManager, ACHIEVEMENTS } from './progression.js?v=31';
+import { GameModeController } from './gameModes.js?v=31';
+import { loadAllTextures } from './textures.js?v=31';
+import { createAtmosphericSky } from './shaders/sky.js?v=31';
+import { WaterRippleSystem } from './shaders/water.js?v=31';
+import { VolumetricSmokeSystem } from './shaders/volumetricSmoke.js?v=31';
+import { CrashFXSystem } from './shaders/crashFX.js?v=31';
+import { WeatherSystem } from './shaders/weather.js?v=31';
+import { SplitScreenPostProcess } from './shaders/postProcess.js?v=31';
+import { buildTrack } from './track.js?v=31';
+import { buildWorldExtras } from './worldExtras.js?v=31';
+import { buildCarModel } from './car.js?v=31';
+import { ShowroomStage } from './showroom.js?v=31';
+import { loadVehicleGLB } from './modelLoader.js?v=31';
+import { CarPhysics } from './physics.js?v=31';
+import { AIDriver, TrafficSystem } from './ai.js?v=31';
+import { RaceCamera } from './camera.js?v=31';
+import { InputManager, formatKeyCode } from './input.js?v=31';
+import { AudioEngine } from './audio.js?v=31';
+import { HudManager, formatTime } from './hud.js?v=31';
+import { PS5Host } from './ps5Network.js?v=31';
+import { renderQrToSvg } from './qrCode.js?v=31';
+import { PS5ControllerUI } from './ps5Controller.js?v=31';
 
 // --- DOM References ---
 const canvas = document.getElementById('game-canvas');
@@ -119,6 +119,10 @@ const ps5PrevFlags = [
   { crash: false, turbo: false, repair: false, boost: false },
   { crash: false, turbo: false, repair: false, boost: false },
 ];
+const ps5SlotLights = [false, false, false, false];
+const ps5SlotReady = [false, false, false, false];
+const ps5SlotRevTimer = [0, 0, 0, 0];
+const PLAYER_BADGE_COLORS = ['#e63946', '#2ea8ff', '#22c55e', '#f59e0b'];
 
 // --- Renderer ---
 const renderer = new THREE.WebGLRenderer({
@@ -188,11 +192,11 @@ scene.add(sky.mesh);
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 const textures = loadAllTextures(maxAniso);
 
-// --- Build Original Track Environment ("VALE DEL LAGO") ---
-const track = buildTrack(scene, textures, { csm, quality: currentQuality });
+// --- Build Original Track Environment ("VALE DEL LAGO" / "HYPER STRAIGHT") ---
+let track = buildTrack(scene, textures, { csm, quality: currentQuality, layout: 'circuit' });
 
 // --- High-Quality City District, Cheering 3D Crowds & Interactive Road Hazards ---
-const worldExtras = buildWorldExtras(scene, track, textures, { csm });
+let worldExtras = buildWorldExtras(scene, track, textures, { csm });
 
 // --- Alpine Lake GPU Water Ripple Simulation ---
 const water = new WaterRippleSystem(renderer, {
@@ -319,6 +323,7 @@ function rebuildCars() {
     }
 
     const model = buildCarModel(spec, textures, { csm });
+    model.setBadgeLayer?.(10 + slot);
     if (isHuman) {
       const cust = getSlotCustomization(slot);
       model.setPaintFinish?.(cust.finishId);
@@ -581,9 +586,32 @@ function getEffectiveAtmosphere() {
   };
 }
 
+function ensureTrackLayout(preset) {
+  const desired = preset?.layout === 'straight' ? 'straight' : 'circuit';
+  if (track.layout === desired) {
+    water.mesh.visible = desired !== 'straight';
+    return;
+  }
+  if (track.group) scene.remove(track.group);
+  if (worldExtras.group) scene.remove(worldExtras.group);
+  track = buildTrack(scene, textures, { csm, quality: currentQuality, layout: desired });
+  worldExtras = buildWorldExtras(scene, track, textures, { csm });
+  const envTex = currentQuality.dynamicEnvSize === 0 && bakedWorldEnv ? bakedWorldEnv.texture : cubeRT.texture;
+  track.setDynamicEnvMap(envTex);
+  worldExtras.setDynamicEnvMap(envTex);
+  track.updateQuality(currentQuality);
+  worldExtras.updateQuality(currentQuality);
+  hud.setTrack(track);
+  traffic.setTrack(track);
+  modeController.setTrack(track);
+  water.mesh.visible = desired !== 'straight';
+  rebuildCars();
+}
+
 function applyTrackAndWeather(trackId, weatherId) {
   currentTrackPreset = TRACK_PRESETS[trackId] || TRACK_PRESETS.coastal;
   currentWeatherPreset = WEATHER_PRESETS[weatherId] || WEATHER_PRESETS.sunny;
+  ensureTrackLayout(currentTrackPreset);
 
   const { t, w, isNight, autoLights } = getEffectiveAtmosphere();
   const newSun = new THREE.Vector3(...t.sunDirection).normalize();
@@ -620,7 +648,96 @@ function applyTrackAndWeather(trackId, weatherId) {
 // --- Full-Viewport Interactive 3D Automotive Showroom ---
 const showroom = new ShowroomStage(renderer, canvas, textures, { isMobile: isTouchDevice });
 
+function renderShowoffCards() {
+  const box = document.getElementById('so-driver-cards');
+  const titleEl = document.getElementById('so-title');
+  const trkEl = document.getElementById('so-track-pill');
+  if (titleEl) titleEl.textContent = `SHOW-OFF STAGE · ${ps5Host?.code || 'LOCAL'}`;
+  if (trkEl) trkEl.textContent = currentTrackPreset.label.toUpperCase();
+  if (!box) return;
+  const connectedCount = ps5Host ? ps5Host.slots.filter(Boolean).length : 0;
+  const showCount = Math.max(humanPlayers, connectedCount, 1);
+  const html = [];
+  for (let i = 0; i < Math.min(4, showCount); i++) {
+    const spec = CAR_SPECS[selectedCarIdx[i] % CAR_SPECS.length];
+    const paint = getSelectedPaint(i);
+    const cust = getSlotCustomization(i);
+    const isRev = ps5SlotRevTimer[i] > 0;
+    const isReady = ps5SlotReady[i];
+    const lightsOn = ps5SlotLights[i];
+    html.push(
+      `<div class="so-card p${i + 1}${isRev ? ' revving' : ''}${isReady ? ' ready' : ''}">` +
+      `<div class="so-card-head"><span class="so-card-name">P${i + 1} · ${playerNames[i] || `PLAYER ${i + 1}`}</span>` +
+      `<span class="so-badge${isReady ? ' ok' : ''}">${isReady ? 'READY ✓' : 'SHOWING'}</span></div>` +
+      `<div class="so-card-car">${spec.brand} ${spec.modelTitle} · ${paint.name}</div>` +
+      `<div class="so-card-badges">` +
+      `<span class="so-badge${lightsOn ? ' on' : ''}">${lightsOn ? '💡 LIGHTS ON' : 'LIGHTS OFF'}</span>` +
+      `<span class="so-badge${isRev ? ' fire' : ''}">${isRev ? '🔥 FLAME REV' : 'SILENCER'}</span>` +
+      `<span class="so-badge${cust.underglowHex ? ' on' : ''}">${cust.underglowHex ? '⚡ NEON' : 'NO NEON'}</span>` +
+      `</div></div>`
+    );
+  }
+  box.innerHTML = html.join('');
+}
+
+function syncShowoffStage(forceFocus = false) {
+  const connectedCount = ps5Host ? ps5Host.slots.filter(Boolean).length : 0;
+  const count = Math.max(humanPlayers, connectedCount, 1);
+  const specs = [];
+  const paints = [];
+  const customs = [];
+  const slotBadges = [];
+  for (let i = 0; i < count; i++) {
+    specs.push(CAR_SPECS[selectedCarIdx[i] % CAR_SPECS.length]);
+    paints.push(getSelectedPaint(i));
+    customs.push(getSlotCustomization(i));
+    const tag = ps5SlotRevTimer[i] > 0 ? '🔥 REV' : (ps5SlotReady[i] ? 'READY' : `P${i + 1}`);
+    slotBadges.push({
+      name: playerNames[i] || `PLAYER ${i + 1}`,
+      tag,
+      accent: PLAYER_BADGE_COLORS[i] || '#e8b85a',
+    });
+  }
+  showroom.syncCars({
+    mode: 'showoff',
+    count,
+    specs,
+    paints,
+    customs,
+    slotLights: ps5SlotLights,
+    slotBadges,
+    focus: forceFocus ? 'both' : null,
+  });
+  renderShowoffCards();
+}
+
+function enterShowoffStage() {
+  audio.unlock();
+  gameState = 'showoff';
+  startScreen.classList.add('hidden');
+  ps5Modal?.classList.add('hidden');
+  document.getElementById('ps5-showoff-hud')?.classList.remove('hidden');
+  showroom.setActive(true);
+  if (showroom.mood === 'studio') showroom.setMood('night');
+  syncShowoffStage(true);
+  broadcastPS5State();
+}
+
+function exitShowoffStage() {
+  document.getElementById('ps5-showoff-hud')?.classList.add('hidden');
+  gameState = 'menu';
+  startScreen.classList.remove('hidden');
+  showroom.setActive(true);
+  syncShowroom();
+  broadcastPS5State();
+}
+
 function syncShowroom(forceFocus = null) {
+  if (gameState === 'showoff') {
+    syncShowoffStage(!!forceFocus);
+    updateCreditsUI();
+    return;
+  }
   if (humanPlayers >= 3) {
     // Stage the active player's car centered on the turntable for crisp 3P/4P customization
     const p = Math.min(activeSetupPlayer, humanPlayers - 1);
@@ -2022,8 +2139,18 @@ function animate(now) {
     fpsFrames = 0;
   }
 
-  // When inside the full-viewport Showroom menu, render straight to screen and skip heavy race sim!
-  if (gameState === 'menu') {
+  // When inside the full-viewport Showroom menu OR PS5 Car-Meet Show-Off Stage, render straight to screen!
+  if (gameState === 'menu' || gameState === 'showoff') {
+    if (gameState === 'showoff') {
+      let dirty = false;
+      for (let i = 0; i < 4; i++) {
+        if (ps5SlotRevTimer[i] > 0) {
+          ps5SlotRevTimer[i] = Math.max(0, ps5SlotRevTimer[i] - dt);
+          if (ps5SlotRevTimer[i] === 0) dirty = true;
+        }
+      }
+      if (dirty) syncShowoffStage(false);
+    }
     showroom.render(dt);
     return;
   }
@@ -2192,13 +2319,20 @@ function animate(now) {
     audio.update(carPhysics, true, crowdCheerLevel);
   }
 
-  // Sync car mesh transforms & visual wheel spin/steering/pitch/roll/brake/reverse/turbo flames
+  // Sync car mesh transforms, floating opponent rank/name badges & visual FX
   syncCarTransforms();
+  const badgeOrds = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH'];
   for (let i = 0; i < carPhysics.length; i++) {
     const p = carPhysics[i];
     if (i === 0 && carModels[0].setHelmetVisible) {
       carModels[0].setHelmetVisible(camRigs[0].mode !== 'cockpit');
     }
+    carModels[i].setOverheadTag?.(
+      p.spec?.driverLabel || `P${i + 1}`,
+      badgeOrds[(p.place || i + 1) - 1] || `${p.place || i + 1}TH`,
+      PLAYER_BADGE_COLORS[i] || '#e8b85a',
+      true
+    );
     carModels[i].updateVisuals({
       wheelSpin: p.wheelSpin,
       steerAngle: p.steerAngle,
@@ -2325,6 +2459,11 @@ function animate(now) {
     }
 
     sky.mesh.position.copy(rig.camera.position);
+    // Show floating overhead rank+name badges above ALL OPPONENTS (hide self badge in own viewport!)
+    for (let j = 0; j < carPhysics.length; j++) {
+      if (j === i) rig.camera.layers.disable(10 + j);
+      else rig.camera.layers.enable(10 + j);
+    }
     csm.camera = rig.camera;
     if (currentQuality.shadows && (i === 0 || (renderHumans <= 2 && currentQuality.shadowUpdateEveryFrame))) {
       csm.update();
@@ -2370,15 +2509,33 @@ const ps5HostStatusEl = document.getElementById('ps5-host-status');
 const ps5CopyBtn = document.getElementById('btn-ps5-copy-link');
 
 function buildHostStatePayload() {
-  const cars = [0, 1, 2, 3].map((i) => {
+  const slotCars = [0, 1, 2, 3].map((i) => {
     const c = CAR_SPECS[selectedCarIdx[i] % CAR_SPECS.length];
-    return `${c.brand ? c.brand + ' ' : ''}${c.modelTitle || c.shortName}`.toUpperCase();
+    const p = getSelectedPaint(i);
+    const cust = getSlotCustomization(i);
+    return {
+      id: c.id,
+      brand: c.brand || '',
+      modelTitle: c.modelTitle || c.shortName,
+      hp: c.horsepower || '',
+      topSpeedKmh: c.topSpeedKmh || 300,
+      zeroToHundred: c.zeroToHundred || '',
+      paintName: p.name || 'Factory',
+      paintHex: '#' + p.paintColor.toString(16).padStart(6, '0'),
+      underglowHex: cust.underglowHex !== null && cust.underglowHex !== undefined
+        ? '#' + cust.underglowHex.toString(16).padStart(6, '0')
+        : null,
+      lightsOn: !!ps5SlotLights[i],
+      ready: !!ps5SlotReady[i],
+    };
   });
+  const cars = slotCars.map((sc) => `${sc.brand ? sc.brand + ' ' : ''}${sc.modelTitle}`.toUpperCase());
   return {
     state: gameState,
     mode: gameMode,
     players: humanPlayers,
     cars,
+    slotCars,
     carName: cars[0],
     trackName: currentTrackPreset.label.toUpperCase(),
   };
@@ -2475,29 +2632,78 @@ function updatePS5HostSlotsUI(slots) {
 }
 
 function handlePS5Action(slot, action) {
+  const sIdx = Math.max(0, Math.min(3, Number(slot) || 0));
   if (action === 'start') {
-    if (gameState === 'menu' || gameState === 'finished' || gameState === 'paused') {
+    if (gameState === 'menu' || gameState === 'showoff' || gameState === 'finished' || gameState === 'paused') {
+      document.getElementById('ps5-showoff-hud')?.classList.add('hidden');
       ps5Modal?.classList.add('hidden');
       startRace();
     }
+  } else if (action === 'showoff') {
+    if (gameState === 'showoff') exitShowoffStage();
+    else if (gameState === 'menu') enterShowoffStage();
+  } else if (action === 'rev') {
+    audio.unlock();
+    audio.playStartup();
+    setTimeout(() => audio.playBackfire(sIdx, 0.95), 220);
+    ps5SlotRevTimer[sIdx] = 1.15;
+    showroom.triggerRev(gameState === 'showoff' ? sIdx : (gameMode === 'single' ? 0 : sIdx));
+    if (gameState === 'showoff') syncShowoffStage(false);
+  } else if (action === 'lights') {
+    ps5SlotLights[sIdx] = !ps5SlotLights[sIdx];
+    audio.playUiClick();
+    if (gameState === 'showoff') {
+      showroom.setSlotLights(sIdx, ps5SlotLights[sIdx]);
+      renderShowoffCards();
+    } else {
+      showroom.setLightsOn(ps5SlotLights[sIdx]);
+    }
+    broadcastPS5State();
+  } else if (action === 'neon') {
+    const spec = CAR_SPECS[selectedCarIdx[sIdx] % CAR_SPECS.length];
+    const keys = Object.keys(UNDERGLOW_COLORS);
+    const cur = progression.getCustomization(spec.id).underglowId || 'off';
+    const next = keys[(keys.indexOf(cur) + 1) % keys.length];
+    progression.setCustomization(spec.id, { underglowId: next });
+    audio.playUiClick();
+    syncShowroom();
+    broadcastPS5State();
+  } else if (action === 'paint') {
+    const spec = CAR_SPECS[selectedCarIdx[sIdx] % CAR_SPECS.length];
+    const opts = spec.paintOptions || [];
+    if (opts.length) {
+      const curIdx = progression.getCustomization(spec.id).paintIdx || 0;
+      const nextIdx = (curIdx + 1) % opts.length;
+      selectedPaintIdx[sIdx] = nextIdx;
+      progression.setCustomization(spec.id, { paintIdx: nextIdx });
+      audio.playUiClick();
+      syncShowroom();
+      broadcastPS5State();
+    }
+  } else if (action === 'ready') {
+    ps5SlotReady[sIdx] = !ps5SlotReady[sIdx];
+    if (ps5SlotReady[sIdx]) audio.playAchievementChime();
+    else audio.playUiClick();
+    if (gameState === 'showoff') syncShowoffStage(false);
+    broadcastPS5State();
   } else if (action === 'pause') {
     if (gameState === 'racing' || gameState === 'countdown' || gameState === 'paused') {
       togglePause();
     }
   } else if (action === 'menu') {
+    document.getElementById('ps5-showoff-hud')?.classList.add('hidden');
     ps5Modal?.classList.add('hidden');
     goToMenu();
   } else if (action === 'cam') {
-    cycleCameraForSlot(slot);
+    cycleCameraForSlot(sIdx);
   } else if (action === 'shiftUp') {
-    shiftUpForSlot(slot);
+    shiftUpForSlot(sIdx);
   } else if (action === 'shiftDown') {
-    shiftDownForSlot(slot);
+    shiftDownForSlot(sIdx);
   } else if (action === 'carPrev' || action === 'carNext') {
     const dir = action === 'carNext' ? 1 : -1;
     const len = CAR_SPECS.length;
-    const target = (slot >= 0 && slot < 4) ? slot : 0;
-    selectedCarIdx[target] = (selectedCarIdx[target] + dir + len) % len;
+    selectedCarIdx[sIdx] = (selectedCarIdx[sIdx] + dir + len) % len;
     audio.playUiClick();
     syncShowroom();
     broadcastPS5State();
@@ -2507,6 +2713,7 @@ function handlePS5Action(slot, action) {
     const next = keys[(cur + (action === 'trackNext' ? 1 : -1) + keys.length) % keys.length];
     audio.playUiClick();
     applyTrackAndWeather(next, currentWeatherPreset.id);
+    if (gameState === 'showoff') renderShowoffCards();
     broadcastPS5State();
   } else if (action === 'modeToggle') {
     const next = (humanPlayers % 4) + 1;
@@ -2663,6 +2870,43 @@ function initPS5HostUI() {
       const slot = Number(btn.dataset.kick);
       if (ps5Host) ps5Host.kickSlot(slot);
     });
+  });
+
+  document.getElementById('btn-ps5-host-showoff')?.addEventListener('click', () => {
+    audio.playUiClick();
+    enterShowoffStage();
+  });
+  document.getElementById('btn-so-back')?.addEventListener('click', () => {
+    audio.playUiClick();
+    exitShowoffStage();
+  });
+  document.getElementById('btn-so-start')?.addEventListener('click', () => {
+    document.getElementById('ps5-showoff-hud')?.classList.add('hidden');
+    startRace();
+  });
+  document.getElementById('btn-so-neon')?.addEventListener('click', () => {
+    audio.playUiClick();
+    showroom.setMood(showroom.mood === 'neon' ? 'studio' : 'neon');
+  });
+  document.getElementById('btn-so-lights-all')?.addEventListener('click', () => {
+    audio.playUiClick();
+    const anyOff = ps5SlotLights.some((v) => !v);
+    for (let i = 0; i < 4; i++) {
+      ps5SlotLights[i] = anyOff;
+      showroom.setSlotLights(i, anyOff);
+    }
+    renderShowoffCards();
+    broadcastPS5State();
+  });
+  document.getElementById('btn-so-rev-all')?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playStartup();
+    for (let i = 0; i < 4; i++) {
+      ps5SlotRevTimer[i] = 1.15;
+      showroom.triggerRev(i);
+      setTimeout(() => audio.playBackfire(i, 0.85), 140 + i * 95);
+    }
+    syncShowoffStage(false);
   });
 
   document.getElementById('btn-ps5-host-garage')?.addEventListener('click', () => {

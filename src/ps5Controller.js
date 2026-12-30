@@ -2,7 +2,8 @@
  * Full-Screen PlayStation 5 DualSense Wireless Controller UI.
  * Supports both ultra-fast standalone boot (?ps5=CODE) and launching from the showroom.
  */
-import { PS5ControllerLink, normalizeRoomCode } from './ps5Network.js';
+import { PS5ControllerLink, normalizeRoomCode } from './ps5Network.js?v=31';
+import { renderCarPreviewSvg } from './carPreviewSvg.js?v=31';
 
 const NAME_STORAGE_KEY = 'vale_ps5_ctrl_name_v1';
 const STEER_STORAGE_KEY = 'vale_ps5_steer_v1';
@@ -61,6 +62,18 @@ export class PS5ControllerUI {
     this.tpFinish = document.getElementById('ps5-tp-finish');
 
     this.tpCarName = document.getElementById('ps5-tp-car');
+    this.tpCarTitle = document.getElementById('ps5-tp-car-title');
+    this.tpCarMeta = document.getElementById('ps5-tp-car-meta');
+    this.tpKicker = document.getElementById('ps5-tp-kicker');
+    this.carPreviewBox = document.getElementById('ps5-car-preview');
+    this.btnSoLights = document.getElementById('ps5-so-lights');
+    this.btnSoRev = document.getElementById('ps5-so-rev');
+    this.btnSoNeon = document.getElementById('ps5-so-neon');
+    this.btnSoPaint = document.getElementById('ps5-so-paint');
+    this.btnSoReady = document.getElementById('ps5-so-ready');
+    this.btnSoStage = document.getElementById('ps5-so-stage');
+    this.localFlaming = false;
+    this._flameTimer = null;
     this.tpTrackName = document.getElementById('ps5-tp-track');
     this.tpModeLabel = document.getElementById('ps5-tp-mode');
 
@@ -230,6 +243,22 @@ export class PS5ControllerUI {
     bindActionBtn('ps5-tp-track-next', 'trackNext');
     bindActionBtn('ps5-tp-mode-toggle', 'modeToggle');
     bindActionBtn('ps5-tp-start', 'start');
+    bindActionBtn('ps5-so-lights', 'lights');
+    bindActionBtn('ps5-so-neon', 'neon');
+    bindActionBtn('ps5-so-paint', 'paint');
+    bindActionBtn('ps5-so-ready', 'ready');
+    bindActionBtn('ps5-so-stage', 'showoff');
+    this.btnSoRev?.addEventListener('click', () => {
+      this._vibrate([35, 20, 55, 20, 35]);
+      this.link.sendAction('rev');
+      this.localFlaming = true;
+      this._renderCarPreview();
+      clearTimeout(this._flameTimer);
+      this._flameTimer = setTimeout(() => {
+        this.localFlaming = false;
+        this._renderCarPreview();
+      }, 950);
+    });
     bindActionBtn('ps5-tp-resume', 'pause');
     bindActionBtn('ps5-tp-restart', 'start');
     bindActionBtn('ps5-tp-pause-menu', 'menu');
@@ -409,22 +438,68 @@ export class PS5ControllerUI {
     this.tiltEnabled = this.steerMode === 'tilt';
   }
 
+  _renderCarPreview() {
+    if (!this.carPreviewBox) return;
+    const slotCars = Array.isArray(this.hostState.slotCars) ? this.hostState.slotCars : [];
+    const sc = slotCars[this.slot] || null;
+    const carId = sc?.id || 'f40';
+    const paintHex = sc?.paintHex || '#c2161b';
+    const underglowHex = sc?.underglowHex || null;
+    const lightsOn = !!sc?.lightsOn;
+    const ready = !!sc?.ready;
+
+    this.carPreviewBox.innerHTML = renderCarPreviewSvg({
+      carId,
+      paintHex,
+      underglowHex,
+      lightsOn,
+      flaming: this.localFlaming,
+    });
+
+    if (this.tpCarTitle) {
+      this.tpCarTitle.textContent = sc ? `${sc.brand} ${sc.modelTitle}`.toUpperCase() : (this.hostState.carName || 'CAR');
+    }
+    if (this.tpCarMeta) {
+      this.tpCarMeta.textContent = sc
+        ? `${sc.hp} · ${sc.topSpeedKmh} KM/H · ${sc.zeroToHundred} · ${sc.paintName}`
+        : 'LIVE SHOWROOM PREVIEW';
+    }
+    this.btnSoLights?.classList.toggle('active', lightsOn);
+    this.btnSoNeon?.classList.toggle('active', !!underglowHex);
+    this.btnSoReady?.classList.toggle('active', ready);
+    if (this.btnSoReady) this.btnSoReady.textContent = ready ? '✓ READY!' : '✓ READY';
+  }
+
   _updateTouchpadView() {
     const st = this.hostState.state || 'menu';
-    this.tpMenu?.classList.toggle('hidden', st !== 'menu');
+    const isLobby = st === 'menu' || st === 'showoff';
+    this.padView?.classList.toggle('lobby-mode', isLobby);
+    this.tpMenu?.classList.toggle('hidden', !isLobby);
     this.tpRace?.classList.toggle('hidden', st !== 'racing' && st !== 'countdown');
     this.tpPause?.classList.toggle('hidden', st !== 'paused');
     this.tpFinish?.classList.toggle('hidden', st !== 'finished');
+    if (this.tpKicker) {
+      this.tpKicker.textContent = st === 'showoff' ? '🔥 SHOW-OFF STAGE LIVE' : 'SHOW-OFF & GARAGE';
+    }
+    if (this.btnSoStage) {
+      this.btnSoStage.textContent = st === 'showoff' ? 'EXIT STAGE' : 'STAGE';
+      this.btnSoStage.classList.toggle('active', st === 'showoff');
+    }
 
-    const slotCar = Array.isArray(this.hostState.cars) && this.hostState.cars[this.slot]
-      ? this.hostState.cars[this.slot]
-      : (this.hostState.carName || 'CAR');
+    const slotCars = Array.isArray(this.hostState.slotCars) ? this.hostState.slotCars : [];
+    const sc = slotCars[this.slot];
+    const slotCar = sc
+      ? sc.modelTitle.toUpperCase()
+      : (Array.isArray(this.hostState.cars) && this.hostState.cars[this.slot]
+          ? this.hostState.cars[this.slot]
+          : (this.hostState.carName || 'CAR'));
     if (this.tpCarName) this.tpCarName.textContent = slotCar;
     if (this.tpTrackName) this.tpTrackName.textContent = this.hostState.trackName || 'TRACK';
     if (this.tpModeLabel) {
       const pCount = Number(this.hostState.players) || (this.hostState.mode === 'single' ? 1 : 2);
       this.tpModeLabel.textContent = pCount === 1 ? '1P vs AI' : `${pCount}P SPLIT`;
     }
+    if (isLobby) this._renderCarPreview();
   }
 
   _applyTelemetry(tel) {

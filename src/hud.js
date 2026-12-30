@@ -117,11 +117,17 @@ export class HudManager {
     const pad = 16;
     const w = this.minimapCanvas ? this.minimapCanvas.width : 156;
     const h = this.minimapCanvas ? this.minimapCanvas.height : 118;
-    const spanX = maxX - minX;
-    const spanZ = maxZ - minZ;
+    const spanX = Math.max(1, maxX - minX);
+    const spanZ = Math.max(1, maxZ - minZ);
     this.mmScale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanZ);
     this.mmOffX = (w - spanX * this.mmScale) * 0.5;
     this.mmOffY = (h - spanZ * this.mmScale) * 0.5;
+  }
+
+  setTrack(newTrack) {
+    if (!newTrack) return;
+    this.track = newTrack;
+    this._precomputeMinimap();
   }
 
   _mapPt(x, z) {

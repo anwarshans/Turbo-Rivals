@@ -14,6 +14,11 @@ export class GameModeController {
     this.reset('race');
   }
 
+  setTrack(newTrack) {
+    if (!newTrack) return;
+    this.track = newTrack;
+  }
+
   reset(mode = 'race') {
     this.mode = mode;
     this.timeLeft = mode === 'checkpoint' ? 26 : (mode === 'drift' || mode === 'traffic' ? 90 : 0);
