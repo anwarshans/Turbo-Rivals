@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Turbo Rivals — 3D Split-Screen Racing</title>
+  <link rel="stylesheet" href="./styles.css?v=18" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Split-Screen Center Divider -->
+  <div id="split-divider" class="split-divider vertical hidden"></div>
+
+  <!-- Live Racing HUD (two crisp independent player overlays) -->
+  <div id="hud-layer" class="hud-layer vertical hidden">
+    <!-- Player 1 Viewport HUD -->
+    <section id="p1-hud" class="viewport-hud p1-hud">
+      <div id="p1-flash" class="damage-flash"></div>
+      <div class="hud-top">
+        <div class="hud-cluster">
+          <div id="p1-driver-tag" class="driver-tag p1">PLAYER 1 · GT-R</div>
+          <div class="stat-pill"><span class="stat-label">POS</span><span id="p1-pos" class="stat-val first">1ST</span></div>
+          <div class="stat-pill"><span class="stat-label">LAP</span><span id="p1-lap" class="stat-val">1/3</span></div>
+          <div id="p1-gap" class="gap-chip lead">LEAD</div>
+        </div>
+        <div class="hud-cluster right">
+          <div class="timer-box">
+            <div class="timer-label">TIME</div>
+            <div id="p1-timer" class="timer-val">00:00.00</div>
+          </div>
+          <div class="timer-box small">
+            <div class="timer-label">BEST</div>
+            <div id="p1-best" class="timer-val">--:--.--</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="p1-wrong" class="alert-banner">WRONG WAY</div>
+      <div id="p1-finish" class="finish-badge">FINISHED</div>
+
+      <div class="hud-bottom">
+        <div class="status-chips">
+          <div id="p1-drift" class="drift-chip">DRIFT</div>
+          <div id="p1-hazard" class="hazard-chip">OIL SLICK!</div>
+        </div>
+        <div class="telemetry-pod p1">
+          <div class="gear-box"><span id="p1-gear">1</span></div>
+          <div class="speed-box">
+            <span id="p1-speed" class="speed-num">0</span>
+            <span class="speed-unit">KM/H</span>
+          </div>
+          <div class="rpm-track"><div id="p1-rpm" class="rpm-fill p1"></div></div>
+          <div class="turbo-row">
+            <span class="turbo-lbl">TURBO</span>
+            <div class="turbo-track"><div id="p1-turbo" class="turbo-fill"></div></div>
+          </div>
+          <div class="hp-row">
+            <span class="hp-lbl">HP</span>
+            <div class="hp-track"><div id="p1-hp" class="hp-fill"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Player 2 Viewport HUD -->
+    <section id="p2-hud" class="viewport-hud p2-hud">
+      <div id="p2-flash" class="damage-flash"></div>
+      <div class="hud-top">
+        <div class="hud-cluster">
+          <div id="p2-driver-tag" class="driver-tag p2">PLAYER 2 · RS</div>
+          <div class="stat-pill"><span class="stat-label">POS</span><span id="p2-pos" class="stat-val">2ND</span></div>
+          <div class="stat-pill"><span class="stat-label">LAP</span><span id="p2-lap" class="stat-val">1/3</span></div>
+          <div id="p2-gap" class="gap-chip">+0.00s</div>
+        </div>
+        <div class="hud-cluster right">
+          <div class="timer-box">
+            <div class="timer-label">TIME</div>
+            <div id="p2-timer" class="timer-val">00:00.00</div>
+          </div>
+          <div class="timer-box small">
+            <div class="timer-label">BEST</div>
+            <div id="p2-best" class="timer-val">--:--.--</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="p2-wrong" class="alert-banner">WRONG WAY</div>
+      <div id="p2-finish" class="finish-badge">FINISHED</div>
+
+      <div class="hud-bottom">
+        <div class="status-chips">
+          <div id="p2-drift" class="drift-chip">DRIFT</div>
+          <div id="p2-hazard" class="hazard-chip">OIL SLICK!</div>
+        </div>
+        <div class="telemetry-pod p2">
+          <div class="gear-box"><span id="p2-gear">1</span></div>
+          <div class="speed-box">
+            <span id="p2-speed" class="speed-num">0</span>
+            <span class="speed-unit">KM/H</span>
+          </div>
+          <div class="rpm-track"><div id="p2-rpm" class="rpm-fill p2"></div></div>
+          <div class="turbo-row">
+            <span class="turbo-lbl">TURBO</span>
+            <div class="turbo-track"><div id="p2-turbo" class="turbo-fill"></div></div>
+          </div>
+          <div class="hp-row">
+            <span class="hp-lbl">HP</span>
+            <div class="hp-track"><div id="p2-hp" class="hp-fill"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shared Center Minimap + FPS / Pause button -->
+    <button id="fps-badge" class="fps-badge" title="Pause / Settings (P or Esc)">60 FPS · HIGH</button>
+    <div class="minimap-wrap">
+      <canvas id="minimap-canvas" width="152" height="118"></canvas>
+    </div>
+  </div>
+
+  <!-- Race Countdown Banner -->
+  <div id="countdown-banner" class="countdown-banner">3</div>
+
+  <!-- START SCREEN -->
+  <div id="start-screen" class="overlay-screen">
+    <div class="start-card setup-panel">
+      <header class="setup-header">
+        <div class="title-line">
+          <span class="hairline left"></span>
+          <h1 class="brand-title">TURBO RIVALS</h1>
+          <span class="hairline right"></span>
+        </div>
+        <div class="brand-kicker">LOCAL MOTORSPORT</div>
+        <div class="mode-switch" id="start-mode-btns" role="tablist" aria-label="Game Mode">
+          <button data-mode="single" role="tab">SINGLE PLAYER</button>
+          <button data-mode="multi" class="active" role="tab">2 PLAYER SPLIT</button>
+        </div>
+      </header>
+
+      <div class="controls-grid players-grid" id="players-setup-grid">
+        <!-- Player 1 Panel -->
+        <div class="ctrl-card player-panel p1">
+          <div class="player-setup-row">
+            <span class="slash-accent p1">//</span>
+            <input id="p1-name-input" class="name-input" type="text" maxlength="14" value="PLAYER 1" aria-label="Player 1 name" />
+            <span id="p1-car-badge" class="car-class-badge p1">SPORTS</span>
+          </div>
+          <div class="car-preview-wrap p1">
+            <canvas id="p1-preview-canvas" class="car-preview-canvas"></canvas>
+            <div class="preview-hint-corner">Drag · Scroll</div>
+          </div>
+          <div class="car-title-block">
+            <span id="p1-car-fullname" class="preview-car-name">Porsche 911 (992 Carrera S) · #91</span>
+          </div>
+          <div id="p1-car-stats" class="preview-stats p1"></div>
+          <div id="p1-car-picker" class="car-picker"></div>
+          <div id="p1-key-hint" class="key-summary">WASD · L-SHIFT Drift · E Turbo</div>
+        </div>
+
+        <!-- Player 2 Panel -->
+        <div class="ctrl-card player-panel p2" id="p2-setup-card">
+          <div class="player-setup-row">
+            <span class="slash-accent p2">//</span>
+            <input id="p2-name-input" class="name-input" type="text" maxlength="14" value="PLAYER 2" aria-label="Player 2 name" />
+            <span id="p2-car-badge" class="car-class-badge p2">COUPÉ</span>
+          </div>
+          <div class="car-preview-wrap p2">
+            <canvas id="p2-preview-canvas" class="car-preview-canvas"></canvas>
+            <div class="preview-hint-corner">Drag · Scroll</div>
+          </div>
+          <div class="car-title-block">
+            <span id="p2-car-fullname" class="preview-car-name">Nissan GT-R R35 (2024) · #35</span>
+          </div>
+          <div id="p2-car-stats" class="preview-stats p2"></div>
+          <div id="p2-car-picker" class="car-picker"></div>
+          <div id="p2-key-hint" class="key-summary">ARROWS · R-SHIFT Drift · / Turbo</div>
+        </div>
+      </div>
+
+      <div class="options-bar race-setup-bar">
+        <div class="opt-group">
+          <span class="opt-label">TRACK</span>
+          <div class="thumb-btns" id="start-track-btns">
+            <button data-track="coastal" class="active"><span class="track-thumb coastal"></span><span>COASTAL</span></button>
+            <button data-track="mountain"><span class="track-thumb mountain"></span><span>MOUNTAIN</span></button>
+            <button data-track="forest"><span class="track-thumb forest"></span><span>FOREST</span></button>
+            <button data-track="city"><span class="track-thumb city"></span><span>CITY</span></button>
+          </div>
+        </div>
+
+        <div class="opt-group">
+          <span class="opt-label">WEATHER</span>
+          <div class="icon-btns" id="start-weather-btns">
+            <button data-weather="sunny" class="active"><span class="w-ico">☀</span><span>SUNNY</span></button>
+            <button data-weather="rain"><span class="w-ico">🌧</span><span>RAIN</span></button>
+            <button data-weather="snow"><span class="w-ico">❄</span><span>SNOW</span></button>
+            <button data-weather="wind"><span class="w-ico">💨</span><span>WIND</span></button>
+            <button data-weather="fog"><span class="w-ico">☁</span><span>FOG</span></button>
+          </div>
+        </div>
+
+        <div class="opt-group">
+          <span class="opt-label">QUALITY</span>
+          <div class="seg-btns" id="start-quality-btns">
+            <button data-q="low">Low</button>
+            <button data-q="medium">Med</button>
+            <button data-q="high" class="active">High</button>
+            <button data-q="ultra">Ultra</button>
+          </div>
+        </div>
+
+        <div class="opt-group multi-only" id="split-opt-group">
+          <span class="opt-label">SPLIT</span>
+          <div class="seg-btns" id="start-split-btns">
+            <button data-split="vertical" class="active">Side</button>
+            <button data-split="horizontal">Top</button>
+          </div>
+        </div>
+
+        <div class="opt-group ai-only hidden" id="ai-diff-group">
+          <span class="opt-label">DIFFICULTY</span>
+          <div class="seg-btns" id="start-diff-btns">
+            <button data-diff="easy">Easy</button>
+            <button data-diff="medium" class="active">Med</button>
+            <button data-diff="hard">Hard</button>
+            <button data-diff="expert">Exp</button>
+          </div>
+        </div>
+
+        <div class="opt-group ai-only hidden" id="ai-count-group">
+          <span class="opt-label">AI CARS</span>
+          <div class="seg-btns" id="start-opponents-btns">
+            <button data-opp="1">1</button>
+            <button data-opp="2">2</button>
+            <button data-opp="3" class="active">3</button>
+            <button data-opp="5">5</button>
+          </div>
+        </div>
+
+        <div class="opt-group">
+          <span class="opt-label">LAPS</span>
+          <div class="seg-btns" id="start-laps-btns">
+            <button data-laps="2">2</button>
+            <button data-laps="3" class="active">3</button>
+            <button data-laps="5">5</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cta-row setup-actions">
+        <button id="btn-start" class="btn-primary start-btn">START RACE</button>
+        <button id="btn-controls" class="btn-secondary small-btn">CONTROLS</button>
+        <span id="setup-summary" class="setup-summary">Coastal · Sunny · 3 Laps</span>
+      </div>
+      <div class="hint-line">Press <kbd>P</kbd> or <kbd>ESC</kbd> to pause · <kbd>R</kbd> to quick restart</div>
+    </div>
+  </div>
+
+  <!-- PAUSE MENU -->
+  <div id="pause-screen" class="overlay-screen hidden">
+    <div class="modal-card">
+      <div class="brand-kicker">RACE PAUSED</div>
+      <h2 class="modal-title">SETTINGS</h2>
+
+      <div class="modal-options">
+        <div class="opt-group">
+          <span class="opt-label">GRAPHICS QUALITY</span>
+          <div class="seg-btns" id="pause-quality-btns">
+            <button data-q="low">Low</button>
+            <button data-q="medium">Medium</button>
+            <button data-q="high" class="active">High</button>
+            <button data-q="ultra">Ultra</button>
+          </div>
+          <div id="quality-desc" class="opt-desc">Full motorsport fidelity with split-screen scaling</div>
+        </div>
+
+        <div class="opt-group">
+          <span class="opt-label">SPLIT-SCREEN LAYOUT</span>
+          <div class="seg-btns" id="pause-split-btns">
+            <button data-split="vertical" class="active">Side-by-Side</button>
+            <button data-split="horizontal">Top-Bottom</button>
+          </div>
+        </div>
+
+        <div class="opt-group row-inline">
+          <span class="opt-label">ENGINE &amp; FX AUDIO</span>
+          <button id="btn-audio-toggle" class="btn-chip active">ON</button>
+        </div>
+        <div class="opt-group row-inline">
+          <span class="opt-label">VOLUME</span>
+          <input id="volume-slider" type="range" min="0" max="100" value="68" aria-label="Master Volume" style="width:140px;accent-color:#ffcf6e;cursor:pointer;" />
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-resume" class="btn-primary">RESUME</button>
+        <button id="btn-restart" class="btn-secondary">RESTART RACE</button>
+        <button id="btn-menu" class="btn-ghost">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- REMAPPABLE CONTROLS MODAL -->
+  <div id="controls-screen" class="overlay-screen hidden">
+    <div class="modal-card controls-modal">
+      <div class="brand-kicker">KEYBOARD SETUP</div>
+      <h2 class="modal-title">CONTROLS</h2>
+      <div id="rebind-grid" class="rebind-grid"></div>
+      <div class="modal-actions">
+        <button id="btn-reset-keys" class="btn-secondary">RESET DEFAULTS</button>
+        <button id="btn-close-controls" class="btn-primary">DONE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WINNER SCREEN -->
+  <div id="winner-screen" class="overlay-screen hidden">
+    <div class="modal-card winner-card">
+      <div class="brand-kicker">CHECKERED FLAG</div>
+      <h2 id="winner-title" class="winner-title">PLAYER 1 WINS!</h2>
+      <div id="winner-car" class="winner-car">VULCAN GT-R · #07</div>
+
+      <div class="results-table" id="results-table">
+        <div class="res-row header">
+          <span>POS</span><span>DRIVER</span><span>FINISH TIME</span><span>BEST LAP</span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-play-again" class="btn-primary">RACE AGAIN</button>
+        <button id="btn-winner-menu" class="btn-ghost">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js?v=22"></script>
+</body>
+</html>
