@@ -328,8 +328,15 @@ export class SplitScreenPostProcess {
     };
   }
 
+  _getViewport(vpIndex) {
+    while (this.viewports.length <= vpIndex) {
+      this.viewports.push(this._createTargetSet(640, 360));
+    }
+    return this.viewports[vpIndex];
+  }
+
   ensureSize(vpIndex, w, h) {
-    const set = this.viewports[vpIndex];
+    const set = this._getViewport(vpIndex);
     const tw = Math.max(64, Math.floor(w));
     const th = Math.max(64, Math.floor(h));
     if (set.width !== tw || set.height !== th) {
@@ -361,7 +368,7 @@ export class SplitScreenPostProcess {
     turboIntensity = 0.0,
   }) {
     const renderer = this.renderer;
-    const set = this.viewports[vpIndex];
+    const set = this._getViewport(vpIndex);
     const scaledW = Math.max(64, Math.floor(screenRect.w * quality.renderScale));
     const scaledH = Math.max(64, Math.floor(screenRect.h * quality.renderScale));
     this.ensureSize(vpIndex, scaledW, scaledH);

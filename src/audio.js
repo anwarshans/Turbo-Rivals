@@ -28,7 +28,7 @@ export class AudioEngine {
     } catch {}
     this.master.gain.value = this.enabled ? this.volume : 0.0;
 
-    // Gentle soft compressor so two engines + screech never clip
+    // Soft compressor -> destination
     const comp = this.ctx.createDynamicsCompressor();
     comp.threshold.value = -16;
     comp.knee.value = 18;
@@ -38,6 +38,21 @@ export class AudioEngine {
     this.master.connect(comp);
     comp.connect(this.ctx.destination);
 
+    // 4 Independent Mixer Buses (Engine, SFX, Environment, Music)
+    this.channels = { engine: 0.78, sfx: 0.75, env: 0.65, music: 0.38 };
+    this.engineBus = this.ctx.createGain();
+    this.sfxBus = this.ctx.createGain();
+    this.envBus = this.ctx.createGain();
+    this.musicBus = this.ctx.createGain();
+    this.engineBus.gain.value = this.channels.engine;
+    this.sfxBus.gain.value = this.channels.sfx;
+    this.envBus.gain.value = this.channels.env;
+    this.musicBus.gain.value = this.channels.music;
+    this.engineBus.connect(this.master);
+    this.sfxBus.connect(this.master);
+    this.envBus.connect(this.master);
+    this.musicBus.connect(this.master);
+
     // Precompute white noise buffer for tire screech / wind / impact / mud
     const bufLen = this.ctx.sampleRate * 2;
     this.noiseBuffer = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
@@ -46,14 +61,16 @@ export class AudioEngine {
       data[i] = Math.random() * 2 - 1;
     }
 
-    // Per-player cooldowns so continuous scraping never clips
-    this.lastImpactTime = [0, 0];
-    this.lastMudPopTime = [0, 0];
+    // Per-player cooldowns so continuous scraping never clips (up to 4 players)
+    this.lastImpactTime = [0, 0, 0, 0];
+    this.lastMudPopTime = [0, 0, 0, 0];
 
-    // Create two distinct engine rigs (P1 lower flat-plane V8 growl panned left, P2 higher flat-six rasp panned right)
+    // Create 4 distinct engine rigs (stereo-panned across the split/quad grid)
     this.carNodes = [
-      this._createCarRig(-0.48, 0.92),
-      this._createCarRig(0.48, 1.12),
+      this._createCarRig(-0.55, 0.92),
+      this._createCarRig(0.55, 1.12),
+      this._createCarRig(-0.25, 1.02),
+      this._createCarRig(0.25, 0.86),
     ];
 
     // Ambient stadium crowd cheer roar modulated by proximity to cheering fans!
@@ -68,8 +85,26 @@ export class AudioEngine {
     this.cheerGain.gain.value = 0.0;
     cheerSrc.connect(cheerFilter);
     cheerFilter.connect(this.cheerGain);
-    this.cheerGain.connect(this.master);
+    this.cheerGain.connect(this.envBus);
     cheerSrc.start();
+
+    // Rain ambience generator on envBus
+    const rainSrc = this.ctx.createBufferSource();
+    rainSrc.buffer = this.noiseBuffer;
+    rainSrc.loop = true;
+    const rainFilter = this.ctx.createBiquadFilter();
+    rainFilter.type = 'bandpass';
+    rainFilter.frequency.value = 1450;
+    rainFilter.Q.value = 0.45;
+    this.rainGain = this.ctx.createGain();
+    this.rainGain.gain.value = 0.0;
+    rainSrc.connect(rainFilter);
+    rainFilter.connect(this.rainGain);
+    this.rainGain.connect(this.envBus);
+    rainSrc.start();
+
+    this._musicStep = 0;
+    this._musicTimer = 0;
 
     this.initialized = true;
   }
@@ -79,9 +114,9 @@ export class AudioEngine {
     const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     if (pan) {
       pan.pan.value = panValue;
-      pan.connect(this.master);
+      pan.connect(this.engineBus);
     }
-    const out = pan || this.master;
+    const out = pan || this.engineBus;
 
     // Engine oscillators
     const engGain = ctx.createGain();
@@ -281,12 +316,18 @@ export class AudioEngine {
     if (this.cheerGain) {
       this.cheerGain.gain.setTargetAtTime(isPlaying ? cheerLevel * 0.22 : 0.0, t, 0.14);
     }
-    for (let i = 0; i < 2; i++) {
+    let activeHumans = 0;
+    for (let i = 0; i < 4; i++) {
+      if (cars[i] && cars[i].isHuman !== false) activeHumans++;
+    }
+    const mixScale = 1.0 / Math.sqrt(Math.max(1, activeHumans));
+
+    for (let i = 0; i < 4; i++) {
       const car = cars[i];
       const rig = this.carNodes[i];
-      if (!car || !rig) continue;
+      if (!rig) continue;
 
-      if (!isPlaying) {
+      if (!isPlaying || !car || car.isHuman === false) {
         rig.engGain.gain.setTargetAtTime(0.0, t, 0.08);
         rig.screechGain.gain.setTargetAtTime(0.0, t, 0.06);
         rig.windGain.gain.setTargetAtTime(0.0, t, 0.08);
@@ -296,7 +337,7 @@ export class AudioEngine {
         continue;
       }
 
-      const classPitchMap = { porsche911: 1.08, gtr35: 0.94, aventador: 1.28, f40: 1.16 };
+      const classPitchMap = { f40: 1.18, huracan: 1.32, porsche911: 1.08, gtr35: 0.95, bmw_m5: 0.90 };
       const classPitch = (car.spec && classPitchMap[car.spec.id]) || rig.pitchScale;
       const boostOn = car.turboActive || car.padBoostTimer > 0;
       const rpmNorm = Math.max(0.08, Math.min(1.0, car.rpmNormalized + (boostOn ? 0.15 : 0)));
@@ -307,25 +348,25 @@ export class AudioEngine {
       rig.osc2.frequency.setTargetAtTime(baseFreq * 1.498, t, 0.03);
       rig.oscSub.frequency.setTargetAtTime(baseFreq * 0.5, t, 0.03);
       rig.engFilter.frequency.setTargetAtTime(280 + rpmNorm * 1550 * throttleBoost, t, 0.04);
-      rig.engGain.gain.setTargetAtTime(0.08 + rpmNorm * 0.11 * throttleBoost, t, 0.04);
+      rig.engGain.gain.setTargetAtTime((0.08 + rpmNorm * 0.11 * throttleBoost) * mixScale, t, 0.04);
 
-      rig.turboGain.gain.setTargetAtTime(boostOn ? 0.2 : 0.0, t, 0.04);
+      rig.turboGain.gain.setTargetAtTime((boostOn ? 0.2 : 0.0) * mixScale, t, 0.04);
       rig.turboFilter.frequency.setTargetAtTime(boostOn ? 1400 + rpmNorm * 1900 : 900, t, 0.06);
 
       const slip = Math.max(0, Math.min(1, car.tireSlipIntensity));
       const screechAmt = slip > 0.22 ? (slip - 0.22) * 0.28 : 0.0;
-      rig.screechGain.gain.setTargetAtTime(screechAmt, t, 0.035);
+      rig.screechGain.gain.setTargetAtTime(screechAmt * mixScale, t, 0.035);
       rig.screechFilter.frequency.setTargetAtTime(1180 + slip * 620, t, 0.05);
 
       const speedNorm = Math.min(1, Math.abs(car.speed) / 72);
-      rig.windGain.gain.setTargetAtTime(speedNorm * speedNorm * 0.08, t, 0.08);
+      rig.windGain.gain.setTargetAtTime(speedNorm * speedNorm * 0.08 * mixScale, t, 0.08);
       rig.windFilter.frequency.setTargetAtTime(280 + speedNorm * 950, t, 0.08);
 
       // Realistic wet mud/dirt tire-churn & squelch sound when offroad or driving through mud!
       const inMud = (car.surface === 'offroad' || (car.mudIntensity || 0) > 0.1) && Math.abs(car.speed) > 1.8;
       const mudAmt = inMud ? Math.min(1, Math.max(car.mudIntensity || 0, Math.abs(car.speed) / 26)) : 0.0;
-      rig.mudGain.gain.setTargetAtTime(mudAmt * 0.36, t, 0.05);
-      rig.mudSquelchGain.gain.setTargetAtTime(mudAmt * 0.28, t, 0.055);
+      rig.mudGain.gain.setTargetAtTime(mudAmt * 0.36 * mixScale, t, 0.05);
+      rig.mudSquelchGain.gain.setTargetAtTime(mudAmt * 0.28 * mixScale, t, 0.055);
       rig.mudLowFilter.frequency.setTargetAtTime(150 + mudAmt * 290, t, 0.06);
       rig.mudLfo.frequency.setTargetAtTime(4.5 + speedNorm * 14.5, t, 0.08);
 
@@ -371,7 +412,7 @@ export class AudioEngine {
     const ctx = this.ctx;
     const t = ctx.currentTime;
 
-    const slot = playerIndex === 1 ? 1 : 0;
+    const slot = (playerIndex >= 0 && playerIndex < 4) ? playerIndex : 0;
     if (t - this.lastImpactTime[slot] < 0.095) return;
     this.lastImpactTime[slot] = t;
 
@@ -445,6 +486,85 @@ export class AudioEngine {
       glass.start(t + 0.02);
       glass.stop(t + 0.26);
     }
+  }
+
+  setChannelVolume(channel, norm) {
+    const v = Math.max(0, Math.min(1, Number(norm) || 0));
+    if (!this.channels) this.channels = { engine: 0.78, sfx: 0.75, env: 0.65, music: 0.38 };
+    this.channels[channel] = v;
+    if (!this.initialized || !this.ctx) return;
+    const bus = this[`${channel}Bus`];
+    if (bus) bus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.04);
+  }
+
+  setRainAmbience(intensity = 0.0) {
+    if (!this.initialized || !this.ctx || !this.rainGain) return;
+    this.rainGain.gain.setTargetAtTime(Math.max(0, Math.min(1, intensity)) * 0.14, this.ctx.currentTime, 0.25);
+  }
+
+  playStartup() {
+    if (!this.initialized || !this.ctx || !this.enabled) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(52, t);
+    osc.frequency.exponentialRampToValueAtTime(195, t + 0.26);
+    osc.frequency.exponentialRampToValueAtTime(92, t + 0.68);
+    const flt = ctx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(420, t);
+    flt.frequency.exponentialRampToValueAtTime(1600, t + 0.24);
+    flt.frequency.exponentialRampToValueAtTime(520, t + 0.68);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.28, t + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
+    osc.connect(flt);
+    flt.connect(g);
+    g.connect(this.engineBus || this.master);
+    osc.start(t);
+    osc.stop(t + 0.75);
+  }
+
+  playUiClick() {
+    this.playBeep(720, 0.045, 0.08);
+  }
+
+  playAchievementChime() {
+    if (!this.initialized || !this.ctx || !this.enabled) return;
+    this.playBeep(659.25, 0.12, 0.18);
+    setTimeout(() => this.playBeep(880, 0.14, 0.18), 90);
+    setTimeout(() => this.playBeep(1174.66, 0.26, 0.20), 180);
+  }
+
+  tickMusic(dt, active) {
+    if (!this.initialized || !this.ctx || !this.enabled || !active || (this.channels?.music || 0) < 0.01) return;
+    this._musicTimer -= dt;
+    if (this._musicTimer > 0) return;
+    this._musicTimer = 0.24;
+    const bassNotes = [55, 55, 65.41, 55, 49, 49, 61.74, 55];
+    const freq = bassNotes[this._musicStep % bassNotes.length];
+    const isAccent = this._musicStep % 4 === 0;
+    this._musicStep++;
+
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = isAccent ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+    const flt = ctx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(isAccent ? 460 : 280, t);
+    flt.frequency.exponentialRampToValueAtTime(110, t + 0.19);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(isAccent ? 0.14 : 0.08, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.20);
+    osc.connect(flt);
+    flt.connect(g);
+    g.connect(this.musicBus || this.master);
+    osc.start(t);
+    osc.stop(t + 0.21);
   }
 
   playBeep(freq = 520, duration = 0.14, gainVal = 0.22) {

@@ -13,6 +13,7 @@ export function createAtmosphericSky(sunDirection) {
     uCloudCover: { value: 0.44 },
     uCloudDarkness: { value: 0.0 },
     uSunIntensity: { value: 1.0 },
+    uNightFactor: { value: 0.0 },
   };
 
   const material = new THREE.ShaderMaterial({
@@ -38,6 +39,7 @@ export function createAtmosphericSky(sunDirection) {
       uniform float uCloudCover;
       uniform float uCloudDarkness;
       uniform float uSunIntensity;
+      uniform float uNightFactor;
       varying vec3 vWorldDir;
 
       float hash(vec2 p) {
@@ -109,6 +111,14 @@ export function createAtmosphericSky(sunDirection) {
         float disc = smoothstep(0.9991, 0.99965, sunDot);
         col += vec3(4.2, 3.3, 2.2) * disc * uSunIntensity;
 
+        // Subtle crisp starfield visible during night / neon-night runs
+        if (uNightFactor > 0.1 && d.y > 0.08) {
+          vec2 starGrid = floor(d.xz / (d.y + 0.25) * 160.0);
+          float sRand = hash(starGrid);
+          float star = smoothstep(0.996, 0.9995, sRand) * smoothstep(0.08, 0.45, d.y) * (1.0 - uCloudDarkness * 0.85);
+          col += vec3(0.85, 0.92, 1.0) * star * uNightFactor * 1.4;
+        }
+
         // Lower hemisphere bounce so reflections/horizon seam look grounded
         if (d.y < 0.0) {
           vec3 groundBounce = mix(vec3(0.22, 0.20, 0.18), vec3(0.14, 0.16, 0.19), uCloudDarkness);
@@ -133,6 +143,7 @@ export function createAtmosphericSky(sunDirection) {
     uniforms.uCloudCover.value = weatherPreset.cloudCover ?? 0.44;
     uniforms.uCloudDarkness.value = weatherPreset.cloudDarkness ?? 0.0;
     uniforms.uSunIntensity.value = weatherPreset.sunDiscMult ?? 1.0;
+    uniforms.uNightFactor.value = trackPreset.nightFactor ?? 0.0;
   }
 
   return { mesh, material, uniforms, setAtmosphere };

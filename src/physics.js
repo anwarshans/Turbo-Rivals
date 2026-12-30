@@ -38,6 +38,13 @@ export class CarPhysics {
 
     // Telemetry & FX signals
     this.gear = 1;
+    this.manualGear = 1;
+    this.transmission = this.transmission || 'auto';
+    this.steerSensitivity = this.steerSensitivity || 1.0;
+    this.reversing = false;
+    this.driftAngleDeg = 0;
+    this.distanceMeters = 0;
+    this.topSpeedKmh = 0;
     this.rpmNormalized = 0.14;
     this.tireSlipIntensity = 0;
     this.isDrifting = false;
@@ -49,6 +56,7 @@ export class CarPhysics {
     this.inputHandbrake = false;
     this.turboCharge = 1.0; // Start race with a full Turbo tank!
     this.turboActive = false;
+    this.slipstream = 0; // 0..1 aerodynamic drafting behind another car
     this.oilSlipTimer = 0;
     this.padBoostTimer = 0;
     this.mudIntensity = 0;
@@ -105,14 +113,97 @@ export class CarPhysics {
     }
   }
 
-  update(dt, input, raceTime, { smokeSystem = null, crashFX = null, audio = null, weather = null, canMove = true } = {}) {
+  shiftUp() {
+    if (this.manualGear < 6) this.manualGear += 1;
+  }
+
+  shiftDown() {
+    if (this.manualGear > 1) this.manualGear -= 1;
+  }
+
+  setTuning(tuning) {
+    if (!tuning) return;
+    this.spec = { ...this.spec, tuning: { ...tuning } };
+  }
+
+  /**
+   * Computes aerodynamic drafting (slipstream) when tucked closely behind another car.
+   */
+  updateSlipstream(allCars, dt) {
+    const speedAbs = Math.abs(this.forwardSpeed || 0);
+    if (speedAbs < 32 || !Array.isArray(allCars) || allCars.length < 2) {
+      this.slipstream = Math.max(0, this.slipstream - dt * 2.2);
+      return;
+    }
+    const sinY = Math.sin(this.yaw);
+    const cosY = Math.cos(this.yaw);
+    let found = false;
+    for (let i = 0; i < allCars.length; i++) {
+      const other = allCars[i];
+      if (!other || other === this) continue;
+      const dx = other.x - this.x;
+      const dz = other.z - this.z;
+      const fwdDist = dx * sinY + dz * cosY;
+      if (fwdDist > 4.0 && fwdDist < 19.0) {
+        const latDist = Math.abs(dx * cosY - dz * sinY);
+        if (latDist < 2.6) {
+          found = true;
+          break;
+        }
+      }
+    }
+    if (found) {
+      this.slipstream = Math.min(1.0, this.slipstream + dt * 1.15);
+      this.turboCharge = Math.min(1.0, this.turboCharge + dt * 0.095 * this.slipstream);
+    } else {
+      this.slipstream = Math.max(0, this.slipstream - dt * 1.6);
+    }
+  }
+
+  /**
+   * Quick Reset-to-Track helper (T key / HUD button): centers car upright on track spline.
+   */
+  resetToTrack() {
+    const st = this.track.stations[this.trackIdx] || this.track.stations[0];
+    if (!st) return;
+    this.x = st.pos.x;
+    this.y = st.pos.y;
+    this.z = st.pos.z;
+    this.yaw = Math.atan2(st.tangent.x, st.tangent.z);
+    this.vx = 0;
+    this.vz = 0;
+    this.speed = 0;
+    this.forwardSpeed = 0;
+    this.lateralSpeed = 0;
+    this.angularVel = 0;
+    this.steerAngle = 0;
+    this.pitch = 0;
+    this.roll = 0;
+    this.slipstream = 0;
+    this.oilSlipTimer = 0;
+    this.wrongWay = false;
+  }
+
+  update(dt, input, raceTime, {
+    smokeSystem = null, crashFX = null, audio = null, weather = null,
+    canMove = true, totalLaps = RACE_CONFIG.totalLaps, infiniteLaps = false,
+  } = {}) {
     const P = PHYSICS_PARAMS;
     const cp = this.spec.physics || {};
+    const tune = this.spec.tuning || {};
+    const engLvl = tune.engine || 0;
+    const tireLvl = tune.tires || 0;
+    const brakeLvl = tune.brakes || 0;
+    const nosLvl = tune.nitrous || 0;
     const carMass = cp.mass || P.mass;
-    const carEnginePower = cp.enginePower || P.enginePower;
-    const carMaxSpeed = cp.maxSpeed || P.maxSpeed;
-    const carLatGrip = cp.lateralGrip || P.lateralGrip;
+    const carEnginePower = (cp.enginePower || P.enginePower) * (1.0 + engLvl * 0.08);
+    // Safely cap tuned top speed at ~98 m/s (~352 km/h) so cars never tunnel barriers
+    const carMaxSpeed = Math.min(98, (cp.maxSpeed || P.maxSpeed) * (1.0 + engLvl * 0.05));
+    const carLatGrip = (cp.lateralGrip || P.lateralGrip) * (1.0 + tireLvl * 0.07);
+    const carBrakeForce = P.brakeForce * (1.0 + brakeLvl * 0.10);
     const carOffroadDrag = cp.offroadDrag !== undefined ? cp.offroadDrag : P.offroadDrag;
+    const nosDrainRate = 0.34 * Math.max(0.55, 1.0 - nosLvl * 0.12);
+    const nosRefillMult = 1.0 + nosLvl * 0.14;
     const weatherGripMult = weather ? weather.gripMult : 1.0;
     const windForce = weather ? weather.windForce : 0.0;
     const throttle = canMove ? input.throttle : 0;
@@ -134,10 +225,10 @@ export class CarPhysics {
     // Turbo consumption & recharge (drifting refills turbo faster!)
     if (wantTurbo && this.turboCharge > 0.04 && !handbrake) {
       this.turboActive = true;
-      this.turboCharge = Math.max(0, this.turboCharge - dt * 0.34);
+      this.turboCharge = Math.max(0, this.turboCharge - dt * nosDrainRate);
     } else {
       this.turboActive = false;
-      const refillRate = this.isDrifting ? 0.22 : 0.075;
+      const refillRate = (this.isDrifting ? 0.22 : 0.075) * nosRefillMult;
       this.turboCharge = Math.min(1.0, this.turboCharge + dt * refillRate);
     }
     const isBoosted = this.turboActive || this.padBoostTimer > 0;
@@ -165,9 +256,10 @@ export class CarPhysics {
     // Speed-sensitive steering response (crisp at apex, stable at 250 km/h)
     const speedAbs = Math.abs(fwdSpeed);
     const speedRatio = Math.min(1, speedAbs / P.maxSpeed);
-    const steerRate = THREE.MathUtils.lerp(P.steerSpeedLow, P.steerSpeedHigh, speedRatio);
+    const sens = THREE.MathUtils.clamp(this.steerSensitivity || 1.0, 0.5, 1.6);
+    const steerRate = THREE.MathUtils.lerp(P.steerSpeedLow, P.steerSpeedHigh, speedRatio) * sens;
     const maxAngle = THREE.MathUtils.lerp(P.steerMaxAngle, 0.24, speedRatio * 0.85);
-    const targetSteer = steerInput * maxAngle;
+    const targetSteer = Math.max(-1, Math.min(1, steerInput * sens)) * maxAngle;
     if (Math.abs(steerInput) > 0.01) {
       this.steerAngle = THREE.MathUtils.lerp(this.steerAngle, targetSteer, Math.min(1, dt * steerRate * 3.8));
     } else {
@@ -186,9 +278,9 @@ export class CarPhysics {
 
     if (throttle > 0.01 || isBoosted) {
       if (fwdSpeed < -1.0 && !isBoosted) {
-        longAccel += (P.brakeForce / carMass) * throttle;
+        longAccel += (carBrakeForce / carMass) * throttle;
       } else {
-        const effMax = isBoosted ? Math.max(effBaseMax, carMaxSpeed * (this.repairFlashTimer > 0 ? 1.15 : 1.3 * dmgSpeedMult)) : effBaseMax;
+        const effMax = isBoosted ? Math.min(98, Math.max(effBaseMax, carMaxSpeed * (this.repairFlashTimer > 0 ? 1.15 : 1.3 * dmgSpeedMult))) : effBaseMax;
         const sr = Math.min(1, speedAbs / Math.max(12, effMax));
         const torqueMult = Math.max(0.24, 1.0 - Math.pow(sr, 1.65) * 0.78);
         const drivePower = carEnginePower * (isBoosted ? 1.85 : dmgPowerMult);
@@ -199,7 +291,7 @@ export class CarPhysics {
 
     if (brake > 0.01) {
       if (fwdSpeed > 1.2) {
-        longAccel -= (P.brakeForce / carMass) * brake;
+        longAccel -= (carBrakeForce / carMass) * brake;
       } else {
         longAccel -= (carEnginePower * 0.52 / carMass) * brake;
       }
@@ -210,12 +302,16 @@ export class CarPhysics {
       longAccel += sign * (P.handbrakeForce / carMass) * Math.min(1, speedAbs / 3.0);
     }
 
-    // Aerodynamic drag + rolling resistance (+ extra offroad drag, lower for Rally car!)
-    const drag = (P.dragCoeff * fwdSpeed * Math.abs(fwdSpeed) + P.rollingResist * Math.sign(fwdSpeed)) / carMass;
+    // Aerodynamic drag (+ slipstream drafting reduction up to -28%) + rolling resistance
+    const slipDragMult = 1.0 - this.slipstream * 0.28;
+    const drag = (P.dragCoeff * slipDragMult * fwdSpeed * Math.abs(fwdSpeed) + P.rollingResist * Math.sign(fwdSpeed)) / carMass;
     const extraDrag = onOffroad ? carOffroadDrag * fwdSpeed : 0;
     const slopeGravity = -surf.tangent.y * P.gravity * 0.38;
 
-    const topCap = isBoosted ? Math.max(effBaseMax, carMaxSpeed * (this.repairFlashTimer > 0 ? 1.15 : 1.3 * dmgSpeedMult)) : effBaseMax;
+    const slipCapBoost = 1.0 + this.slipstream * 0.045;
+    const topCap = Math.min(98, isBoosted
+      ? Math.max(effBaseMax, carMaxSpeed * (this.repairFlashTimer > 0 ? 1.15 : 1.3 * dmgSpeedMult))
+      : effBaseMax * slipCapBoost);
     fwdSpeed += (longAccel - drag - extraDrag + slopeGravity) * dt;
     fwdSpeed = THREE.MathUtils.clamp(fwdSpeed, -P.maxReverseSpeed, topCap);
 
@@ -306,15 +402,27 @@ export class CarPhysics {
     this.forwardSpeed = fwdSpeed;
     this.lateralSpeed = latSpeed;
     this.speed = Math.hypot(this.vx, this.vz) * (fwdSpeed >= -0.2 ? 1 : -1);
+    this.reversing = fwdSpeed < -0.5;
+    this.distanceMeters += Math.abs(this.speed) * dt;
+    const spdKmh = Math.abs(this.speed) * 3.6;
+    if (spdKmh > this.topSpeedKmh) this.topSpeedKmh = spdKmh;
+    this.driftAngleDeg = speedAbs > 4.0 ? Math.abs(Math.atan2(latSpeed, Math.max(1.0, speedAbs)) * 57.2958) : 0;
     this.wheelSpin = fwdSpeed / 0.37;
 
-    // Automatic 6-speed gearbox & RPM calculation
+    // Automatic or Manual 6-speed gearbox & RPM calculation
     const ratios = P.gearRatios;
     let g = 1;
-    for (let i = 1; i < ratios.length - 1; i++) {
-      if (speedAbs > ratios[i]) g = i + 1;
+    if (this.transmission === 'manual') {
+      g = Math.max(1, Math.min(6, this.manualGear));
+      // Subtle rev-limit speed cap if staying in too low a manual gear
+      const gCap = ratios[g] ? ratios[g] * 1.12 : carMaxSpeed;
+      if (fwdSpeed > gCap && !isBoosted) fwdSpeed = THREE.MathUtils.lerp(fwdSpeed, gCap, Math.min(1, dt * 6));
+    } else {
+      for (let i = 1; i < ratios.length - 1; i++) {
+        if (speedAbs > ratios[i]) g = i + 1;
+      }
     }
-    this.gear = fwdSpeed < -0.5 ? 'R' : g;
+    this.gear = this.reversing ? 'R' : g;
     // Detect gear upshift OR high-RPM throttle lift-off -> bright exhaust backfire pop & flame!
     const upshift = typeof this.gear === 'number' && typeof this.prevGear === 'number' && this.gear > this.prevGear && speedAbs > 10;
     const liftOff = this.prevThrottle > 0.65 && throttle < 0.22 && this.rpmNormalized > 0.64 && speedAbs > 16;
@@ -458,7 +566,7 @@ export class CarPhysics {
         this.lapStartTime = raceTime;
         this.maxSector = 0;
 
-        if (this.lap >= RACE_CONFIG.totalLaps) {
+        if (!infiniteLaps && this.lap >= totalLaps) {
           this.finished = true;
           this.finishTime = raceTime;
           if (audio) audio.playLapChime(true);

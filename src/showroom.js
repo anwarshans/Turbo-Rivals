@@ -1,67 +1,100 @@
 import * as THREE from 'three';
-import { buildCarModel } from './car.js';
-import { loadVehicleGLB } from './modelLoader.js';
+import { buildCarModel } from './car.js?v=30';
+import { loadVehicleGLB } from './modelLoader.js?v=30';
 
 const CAMERA_PRESETS = {
-  hero:  { yaw: 0.62, pitch: 0.19, dist: 5.95, yOff: 0.56, label: 'HERO' },
-  front: { yaw: 0.12, pitch: 0.12, dist: 5.45, yOff: 0.48, label: 'FRONT' },
-  side:  { yaw: Math.PI * 0.5, pitch: 0.08, dist: 6.1, yOff: 0.54, label: 'SIDE' },
-  rear:  { yaw: Math.PI - 0.35, pitch: 0.17, dist: 5.7, yOff: 0.56, label: 'REAR' },
-  top:   { yaw: 0.48, pitch: 0.92, dist: 7.4, yOff: 0.35, label: 'TOP' },
+  hero:  { yaw: 0.64, pitch: 0.15, dist: 5.45, yOff: 0.56, label: 'HERO' },
+  front: { yaw: 0.10, pitch: 0.11, dist: 5.20, yOff: 0.48, label: 'FRONT' },
+  side:  { yaw: Math.PI * 0.5, pitch: 0.08, dist: 5.85, yOff: 0.54, label: 'SIDE' },
+  rear:  { yaw: Math.PI - 0.36, pitch: 0.15, dist: 5.45, yOff: 0.56, label: 'REAR' },
+  top:   { yaw: 0.48, pitch: 0.90, dist: 7.1, yOff: 0.35, label: 'TOP' },
 };
 const PRESET_ORDER = ['hero', 'front', 'side', 'rear', 'top'];
 
 const MOOD_CONFIGS = {
   studio: {
-    bg: 0x0e1116,
-    fog: 0x0e1116,
-    fogDensity: 0.022,
-    exposure: 1.18,
-    keyColor: 0xfff5e8,
-    keyIntensity: 2.3,
-    rimColor: 0x9ac8ff,
-    rimIntensity: 1.45,
-    hemiTop: 0xd8e4f4,
-    hemiBot: 0x242832,
-    hemiIntensity: 0.85,
-    barColor: 0xeef4ff,
-    barOpacity: 0.92,
+    bg: 0x0f131a,
+    fog: 0x0f131a,
+    fogDensity: 0.018,
+    exposure: 1.28,
+    keyColor: 0xfff6eb,
+    keyIntensity: 2.85,
+    rimColor: 0x9fd0ff,
+    rimIntensity: 1.95,
+    hemiTop: 0xe2ecfa,
+    hemiBot: 0x2c3240,
+    hemiIntensity: 1.02,
+    barColor: 0xf4f8ff,
+    barOpacity: 0.95,
     autoLights: false,
-    floorTint: 0x262b34,
+    floorTint: 0x2d333f,
+    ribColor: 0xd8e8ff,
+    ribOpacity: 0.42,
+    accentHex: 0xe8b85a,
+    wallTint: 0x131822,
   },
   sunset: {
-    bg: 0x1b1514,
-    fog: 0x261a16,
-    fogDensity: 0.018,
-    exposure: 1.16,
+    bg: 0x1f1512,
+    fog: 0x2b1b15,
+    fogDensity: 0.017,
+    exposure: 1.24,
     keyColor: 0xffb36c,
-    keyIntensity: 3.0,
-    rimColor: 0x7ab4ff,
-    rimIntensity: 1.25,
-    hemiTop: 0xffcfa0,
-    hemiBot: 0x352522,
-    hemiIntensity: 0.92,
-    barColor: 0xffd2a0,
-    barOpacity: 0.55,
+    keyIntensity: 3.4,
+    rimColor: 0x7ab8ff,
+    rimIntensity: 1.55,
+    hemiTop: 0xffd2a8,
+    hemiBot: 0x3b2822,
+    hemiIntensity: 1.04,
+    barColor: 0xffd5a6,
+    barOpacity: 0.62,
     autoLights: true,
-    floorTint: 0x2d2422,
+    floorTint: 0x332824,
+    ribColor: 0xffa860,
+    ribOpacity: 0.36,
+    accentHex: 0xff9b42,
+    wallTint: 0x1c1414,
   },
   night: {
-    bg: 0x07090e,
-    fog: 0x07090e,
-    fogDensity: 0.025,
-    exposure: 1.26,
-    keyColor: 0xcbe2ff,
-    keyIntensity: 1.65,
+    bg: 0x070a11,
+    fog: 0x080c15,
+    fogDensity: 0.022,
+    exposure: 1.34,
+    keyColor: 0xd4e8ff,
+    keyIntensity: 2.1,
     rimColor: 0x38bdf8,
-    rimIntensity: 2.05,
-    hemiTop: 0x526b96,
-    hemiBot: 0x11141c,
-    hemiIntensity: 0.52,
-    barColor: 0xd8ecff,
-    barOpacity: 0.85,
+    rimIntensity: 2.45,
+    hemiTop: 0x5c78a8,
+    hemiBot: 0x151a26,
+    hemiIntensity: 0.68,
+    barColor: 0xdcf0ff,
+    barOpacity: 0.90,
     autoLights: true,
-    floorTint: 0x161a24,
+    floorTint: 0x1b202e,
+    ribColor: 0x38bdf8,
+    ribOpacity: 0.40,
+    accentHex: 0x38bdf8,
+    wallTint: 0x090d16,
+  },
+  neon: {
+    bg: 0x060614,
+    fog: 0x0c0824,
+    fogDensity: 0.022,
+    exposure: 1.38,
+    keyColor: 0x00e5ff,
+    keyIntensity: 2.25,
+    rimColor: 0xff2ec4,
+    rimIntensity: 3.05,
+    hemiTop: 0x3a2085,
+    hemiBot: 0x0b1730,
+    hemiIntensity: 0.78,
+    barColor: 0x00f0ff,
+    barOpacity: 0.96,
+    autoLights: true,
+    floorTint: 0x15162b,
+    ribColor: 0xff2ec4,
+    ribOpacity: 0.56,
+    accentHex: 0x00f0ff,
+    wallTint: 0x0a081b,
   },
 };
 
@@ -84,17 +117,21 @@ export class ShowroomStage {
 
     this.camera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(1, window.innerHeight), 0.25, 90);
 
-    // Camera orbit & target smoothing state
+    // Camera orbit & target smoothing state (cinematic intro glide on boot!)
     this.presetIdx = 0;
-    this.yaw = CAMERA_PRESETS.hero.yaw;
-    this.pitch = CAMERA_PRESETS.hero.pitch;
-    this.dist = CAMERA_PRESETS.hero.dist;
-    this.targetYaw = this.yaw;
-    this.targetPitch = this.pitch;
-    this.targetDist = this.dist;
+    this.yaw = CAMERA_PRESETS.hero.yaw + 0.58;
+    this.pitch = 0.27;
+    this.dist = 8.4;
+    this.targetYaw = CAMERA_PRESETS.hero.yaw;
+    this.targetPitch = CAMERA_PRESETS.hero.pitch;
+    this.targetDist = CAMERA_PRESETS.hero.dist;
     this.lookTarget = new THREE.Vector3(0, 0.56, 0);
     this.desiredLookTarget = new THREE.Vector3(0, 0.56, 0);
-    this.idleTimer = 0;
+    this.idleTimer = 2.8;
+    this.pulseTimer = 0;
+    this.activeAccentColor = new THREE.Color(0xe8b85a);
+    this.targetAccentColor = new THREE.Color(0xe8b85a);
+    this.autoSpin = true;
     this.dragging = false;
     this.lastX = 0;
     this.lastY = 0;
@@ -108,13 +145,14 @@ export class ShowroomStage {
     this.lightsOn = false;
     this.slots = [null, null]; // [{ specId, carModel }]
 
-    // Bake procedural HDR PMREM environments for all 3 lighting moods
+    // Bake procedural HDR PMREM environments for all 4 lighting moods
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.pmrem.compileEquirectangularShader();
     this.envMaps = {
       studio: this._bakeStudioEnv('studio'),
       sunset: this._bakeStudioEnv('sunset'),
       night: this._bakeStudioEnv('night'),
+      neon: this._bakeStudioEnv('neon'),
     };
     this.scene.environment = this.envMaps.studio;
 
@@ -180,6 +218,41 @@ export class ShowroomStage {
       amber.position.set(10, 2.1, -1.5);
       amber.lookAt(0, 0.8, 0);
       envScene.add(amber);
+    } else if (mood === 'neon') {
+      envScene.background = new THREE.Color(0.015, 0.012, 0.045);
+      // Cyan overhead + left softbox
+      const cyanTop = new THREE.Mesh(
+        new THREE.PlaneGeometry(13, 1.8),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 4.2, 5.2), side: THREE.DoubleSide })
+      );
+      cyanTop.position.set(-2.5, 7.2, 0);
+      cyanTop.rotation.x = Math.PI / 2;
+      envScene.add(cyanTop);
+
+      const cyanSide = new THREE.Mesh(
+        new THREE.PlaneGeometry(12, 1.4),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(0.1, 3.6, 5.0), side: THREE.DoubleSide })
+      );
+      cyanSide.position.set(-10.5, 2.3, 0.4);
+      cyanSide.lookAt(0, 0.8, 0);
+      envScene.add(cyanSide);
+
+      // Magenta / violet opposite rim tube for signature cyberpunk paint highlights
+      const magSide = new THREE.Mesh(
+        new THREE.PlaneGeometry(12, 1.6),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(4.8, 0.4, 3.6), side: THREE.DoubleSide })
+      );
+      magSide.position.set(10.5, 2.4, -0.5);
+      magSide.lookAt(0, 0.8, 0);
+      envScene.add(magSide);
+
+      const magTop = new THREE.Mesh(
+        new THREE.PlaneGeometry(13, 1.2),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 0.35, 3.0), side: THREE.DoubleSide })
+      );
+      magTop.position.set(2.5, 6.8, -1.0);
+      magTop.rotation.x = Math.PI / 2;
+      envScene.add(magTop);
     } else {
       // 'studio': Iconic high-contrast automotive photography softbox lightroom!
       envScene.background = new THREE.Color(0.04, 0.048, 0.062);
@@ -260,8 +333,8 @@ export class ShowroomStage {
     this.scene.add(this.rimLight);
 
     // Subtle front fill for grille & interior readability
-    this.fillLight = new THREE.DirectionalLight(0xeef2f8, 0.58);
-    this.fillLight.position.set(0, 2.4, 8.5);
+    this.fillLight = new THREE.DirectionalLight(0xeef4ff, 0.85);
+    this.fillLight.position.set(0, 2.6, 8.8);
     this.scene.add(this.fillLight);
 
     // Polished dark architectural concrete floor
@@ -271,11 +344,11 @@ export class ShowroomStage {
       map: this.textures.studioFloor?.map || null,
       roughnessMap: this.textures.studioFloor?.roughnessMap || null,
       color: MOOD_CONFIGS.studio.floorTint,
-      roughness: 0.30,
-      metalness: 0.16,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.24,
-      envMapIntensity: 0.72,
+      roughness: 0.24,
+      metalness: 0.22,
+      clearcoat: 0.78,
+      clearcoatRoughness: 0.18,
+      envMapIntensity: 0.85,
     });
     const floor = new THREE.Mesh(floorGeo, this.floorMat);
     floor.receiveShadow = true;
@@ -283,47 +356,129 @@ export class ShowroomStage {
 
     // Seamless dark studio cyclorama backdrop cylinder (soft radial horizon falloff)
     const wallGeo = new THREE.CylinderGeometry(24, 24, 16, 48, 1, true);
-    const wallMat = new THREE.MeshBasicMaterial({
-      color: 0x0f131a,
+    this.wallMat = new THREE.MeshBasicMaterial({
+      color: 0x131822,
       side: THREE.BackSide,
       fog: true,
     });
-    const wall = new THREE.Mesh(wallGeo, wallMat);
+    const wall = new THREE.Mesh(wallGeo, this.wallMat);
     wall.position.y = 7.9;
     this.scene.add(wall);
+
+    // Architectural glowing vertical light-rib columns & subtle ceiling arches ringing the studio
+    this.ribMat = new THREE.MeshBasicMaterial({
+      color: 0xd8e8ff,
+      transparent: true,
+      opacity: 0.42,
+    });
+    this.ribMatsAlt = new THREE.MeshBasicMaterial({
+      color: 0xe8b85a,
+      transparent: true,
+      opacity: 0.28,
+    });
+    const ribGeo = new THREE.BoxGeometry(0.14, 7.6, 0.10);
+    const ribCount = 12;
+    for (let i = 0; i < ribCount; i++) {
+      const ang = (i / ribCount) * Math.PI * 2;
+      const rad = 16.5;
+      const col = new THREE.Mesh(ribGeo, i % 3 === 0 ? this.ribMatsAlt : this.ribMat);
+      col.position.set(Math.sin(ang) * rad, 3.8, Math.cos(ang) * rad);
+      col.lookAt(0, 3.8, 0);
+      this.scene.add(col);
+    }
+
+    // Architectural glowing horizon halo ring around the cyclorama perimeter
+    const wallRing = new THREE.Mesh(
+      new THREE.TorusGeometry(16.2, 0.045, 8, 96).rotateX(Math.PI / 2),
+      this.ribMat
+    );
+    wallRing.position.y = 0.28;
+    this.scene.add(wallRing);
 
     // Visible suspended architectural LED light bars overhead
     this.overheadBars = [];
     this.barMat = new THREE.MeshBasicMaterial({
-      color: 0xeef4ff,
+      color: 0xf4f8ff,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.95,
     });
     for (const bx of [-3.2, 0, 3.2]) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 7.6), this.barMat);
-      bar.position.set(bx, 5.4, 0);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.06, 8.2), this.barMat);
+      bar.position.set(bx, 5.2, 0);
       this.scene.add(bar);
       this.overheadBars.push(bar);
     }
 
-    // Single-player centered glowing hairline plinth ring
-    const ringMatSingle = new THREE.MeshBasicMaterial({ color: 0xe8b85a, transparent: true, opacity: 0.52 });
-    const ringGeoS = new THREE.RingGeometry(2.95, 2.985, 96);
-    ringGeoS.rotateX(-Math.PI / 2);
-    this.singleRing = new THREE.Mesh(ringGeoS, ringMatSingle);
-    this.singleRing.position.y = 0.006;
-    this.scene.add(this.singleRing);
+    // Sculpted single-player circular turntable podium (brushed dark metal + chamfered LED ring!)
+    this.singleStage = new THREE.Group();
+    const podiumMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1e232e,
+      metalness: 0.58,
+      roughness: 0.26,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.22,
+    });
+    const podiumDisc = new THREE.Mesh(new THREE.CylinderGeometry(3.02, 3.22, 0.075, 72), podiumMat);
+    podiumDisc.position.y = -0.036;
+    podiumDisc.receiveShadow = true;
+    this.singleStage.add(podiumDisc);
 
-    // 2P Twin-bay hairline rings (P1 crimson, P2 cobalt)
+    this.singleRingMat = new THREE.MeshBasicMaterial({ color: 0xe8b85a, transparent: true, opacity: 0.85 });
+    const ringGeoS = new THREE.RingGeometry(2.96, 3.04, 96);
+    ringGeoS.rotateX(-Math.PI / 2);
+    this.singleRing = new THREE.Mesh(ringGeoS, this.singleRingMat);
+    this.singleRing.position.y = 0.005;
+    this.singleStage.add(this.singleRing);
+
+    const outerHaloS = new THREE.Mesh(
+      new THREE.RingGeometry(3.18, 3.28, 96).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xe8b85a, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    outerHaloS.position.y = 0.004;
+    this.singleStage.add(outerHaloS);
+    this.outerHaloSMat = outerHaloS.material;
+    this.scene.add(this.singleStage);
+
+    // 2P Twin-bay sculpted metallic plinths (P1 crimson, P2 cobalt)
     this.twinRings = new THREE.Group();
-    const ringGeoT = new THREE.RingGeometry(2.68, 2.715, 80);
+    const twinDiscGeo = new THREE.CylinderGeometry(2.68, 2.86, 0.068, 56);
+    const ringGeoT = new THREE.RingGeometry(2.62, 2.70, 80);
     ringGeoT.rotateX(-Math.PI / 2);
-    const r1 = new THREE.Mesh(ringGeoT, new THREE.MeshBasicMaterial({ color: 0xe63946, transparent: true, opacity: 0.60 }));
-    r1.position.set(-2.35, 0.006, 0.15);
-    const r2 = new THREE.Mesh(ringGeoT, new THREE.MeshBasicMaterial({ color: 0x2ea8ff, transparent: true, opacity: 0.60 }));
-    r2.position.set(2.35, 0.006, 0.15);
-    this.twinRings.add(r1, r2);
+    const d1 = new THREE.Mesh(twinDiscGeo, podiumMat);
+    d1.position.set(-2.35, -0.034, 0.15);
+    d1.receiveShadow = true;
+    const r1 = new THREE.Mesh(ringGeoT, new THREE.MeshBasicMaterial({ color: 0xe63946, transparent: true, opacity: 0.78 }));
+    r1.position.set(-2.35, 0.005, 0.15);
+    const d2 = new THREE.Mesh(twinDiscGeo, podiumMat);
+    d2.position.set(2.35, -0.034, 0.15);
+    d2.receiveShadow = true;
+    const r2 = new THREE.Mesh(ringGeoT, new THREE.MeshBasicMaterial({ color: 0x2ea8ff, transparent: true, opacity: 0.78 }));
+    r2.position.set(2.35, 0.005, 0.15);
+    this.twinRings.add(d1, r1, d2, r2);
     this.scene.add(this.twinRings);
+
+    // Subtle atmospheric studio dust motes (single additive Points draw call)
+    const moteCount = 60;
+    const motePos = new Float32Array(moteCount * 3);
+    for (let i = 0; i < moteCount; i++) {
+      const ang = (i * 2.39996) % (Math.PI * 2);
+      const rad = 2.4 + ((i * 7) % 100) / 100 * 9.5;
+      motePos[i * 3] = Math.sin(ang) * rad;
+      motePos[i * 3 + 1] = 0.6 + ((i * 19) % 100) / 100 * 4.4;
+      motePos[i * 3 + 2] = Math.cos(ang) * rad;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    this.dustMat = new THREE.PointsMaterial({
+      color: 0xe8f0ff,
+      size: 0.055,
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.dustMotes = new THREE.Points(moteGeo, this.dustMat);
+    this.scene.add(this.dustMotes);
 
     // Soft twin headlight floor glow pools (shown when headlights are toggled ON!)
     this.headlightPoolMat = new THREE.MeshBasicMaterial({
@@ -446,6 +601,14 @@ export class ShowroomStage {
     this.floorMat.color.setHex(cfg.floorTint);
     this.barMat.color.setHex(cfg.barColor);
     this.barMat.opacity = cfg.barOpacity;
+    if (this.wallMat) this.wallMat.color.setHex(cfg.wallTint ?? cfg.bg);
+    if (this.ribMat) {
+      this.ribMat.color.setHex(cfg.ribColor ?? cfg.barColor);
+      this.ribMat.opacity = cfg.ribOpacity ?? 0.42;
+    }
+    if (this.ribMatsAlt) this.ribMatsAlt.color.setHex(cfg.accentHex ?? 0xe8b85a);
+    if (this.dustMat) this.dustMat.color.setHex(cfg.ribColor ?? 0xe8f0ff);
+    if (this.mood === 'neon') this.targetAccentColor.setHex(0x00f0ff);
 
     const env = this.envMaps[moodId] || this.envMaps.studio;
     this.slots.forEach((slot) => {
@@ -473,12 +636,29 @@ export class ShowroomStage {
   cycleCameraPreset() {
     this.presetIdx = (this.presetIdx + 1) % PRESET_ORDER.length;
     const key = PRESET_ORDER[this.presetIdx];
-    const p = CAMERA_PRESETS[key];
+    return this.setCameraPreset(key);
+  }
+
+  setCameraPreset(presetKey) {
+    const p = CAMERA_PRESETS[presetKey] || CAMERA_PRESETS.hero;
+    this.presetIdx = Math.max(0, PRESET_ORDER.indexOf(presetKey));
     this.targetYaw = p.yaw;
     this.targetPitch = p.pitch;
     this.targetDist = this.mode === 'multi' && this.focus === 'both' ? p.dist + 2.4 : p.dist;
-    this.idleTimer = 5.0;
+    this.autoSpin = false;
+    this.idleTimer = 6.0;
     return p.label;
+  }
+
+  toggleAutoSpin() {
+    this.autoSpin = !this.autoSpin;
+    if (this.autoSpin) this.idleTimer = 0;
+    return this.autoSpin;
+  }
+
+  triggerRev(slotIdx = 0) {
+    const s = this.slots[slotIdx] || this.slots[0];
+    s?.carModel?.triggerShowroomRev?.();
   }
 
   setFocus(focus) {
@@ -496,9 +676,9 @@ export class ShowroomStage {
       this.targetYaw = -0.52;
     } else {
       this.desiredLookTarget.set(0, 0.56, 0.15);
-      this.targetDist = 8.4;
-      this.targetYaw = 0.08;
-      this.targetPitch = 0.21;
+      this.targetDist = 7.6;
+      this.targetYaw = 0.09;
+      this.targetPitch = 0.18;
     }
     this.idleTimer = 4.0;
   }
@@ -507,12 +687,19 @@ export class ShowroomStage {
    * Synchronizes the 1P or 2P staged cars. Rebuilds geometry only when car spec ID changes;
    * updates paint instantaneously with zero stutter!
    */
-  syncCars({ mode, specs, paints, focus }) {
+  syncCars({ mode, specs, paints, customs, focus }) {
     const modeChanged = this.mode !== mode;
     this.mode = mode;
 
-    this.singleRing.visible = mode === 'single';
+    if (this.singleStage) this.singleStage.visible = mode === 'single';
     this.twinRings.visible = mode === 'multi';
+
+    // Tint podium LED ring to match active car accent (or cyan in Neon mood!)
+    const activeSpec = specs[mode === 'single' ? 0 : (focus === 'p2' ? 1 : 0)];
+    if (activeSpec) {
+      if (this.mood === 'neon') this.targetAccentColor.setHex(0x00f0ff);
+      else this.targetAccentColor.set(activeSpec.accent || '#e8b85a');
+    }
 
     const count = mode === 'single' ? 1 : 2;
     const env = this.envMaps[this.mood] || this.envMaps.studio;
@@ -529,6 +716,7 @@ export class ShowroomStage {
 
       const spec = specs[i];
       const paint = paints[i] || spec;
+      const cust = customs && customs[i] ? customs[i] : null;
 
       if (!this.slots[i] || this.slots[i].specId !== spec.id) {
         if (this.slots[i]?.carModel) this.scene.remove(this.slots[i].carModel.root);
@@ -542,6 +730,7 @@ export class ShowroomStage {
         carModel.setHeadlightsOn(this.lightsOn);
         this.scene.add(carModel.root);
         this.slots[i] = { specId: spec.id, carModel };
+        this.pulseTimer = 0.65;
 
         // Auto-swap in licensed GLB if placed in assets/models/
         const requestId = spec.id;
@@ -555,9 +744,18 @@ export class ShowroomStage {
           });
         }
       } else {
-        // Instant paint update — zero rebuild!
         this.slots[i].carModel.setPaint(paint.paintColor, paint.flakeColor);
         this.slots[i].carModel.setHeadlightsOn(this.lightsOn);
+      }
+
+      // Live Garage customization (Finish, Rim Color, Calipers, Spoiler, Underglow)
+      const cm = this.slots[i].carModel;
+      if (cust) {
+        cm.setPaintFinish?.(cust.finishId);
+        cm.setRimColor?.(cust.rimHex);
+        cm.setCaliperColor?.(cust.caliperHex);
+        cm.setSpoilerStyle?.(cust.spoilerId);
+        cm.setUnderglow?.(cust.underglowHex);
       }
 
       // Position and angle neatly on studio floor
@@ -587,9 +785,31 @@ export class ShowroomStage {
   render(dt) {
     if (!this.active) return;
 
+    // Update live showroom exhaust flames & chassis torque rock FX
+    for (let i = 0; i < this.slots.length; i++) {
+      this.slots[i]?.carModel?.updateShowroomFx?.(dt);
+    }
+
+    // Subtle dust mote drift & podium LED arrival pulse
+    if (this.dustMotes) this.dustMotes.rotation.y += dt * 0.025;
+    if (this.singleRingMat && this.outerHaloSMat) {
+      this.activeAccentColor.lerp(this.targetAccentColor, Math.min(1, dt * 5.0));
+      this.singleRingMat.color.copy(this.activeAccentColor);
+      this.outerHaloSMat.color.copy(this.activeAccentColor);
+      if (this.pulseTimer > 0) {
+        this.pulseTimer = Math.max(0, this.pulseTimer - dt);
+        const p = Math.sin((this.pulseTimer / 0.65) * Math.PI);
+        this.singleRingMat.opacity = 0.78 + p * 0.22;
+        this.outerHaloSMat.opacity = 0.22 + p * 0.42;
+      } else {
+        this.singleRingMat.opacity = 0.80;
+        this.outerHaloSMat.opacity = 0.22;
+      }
+    }
+
     if (!this.dragging) {
       if (this.idleTimer > 0) this.idleTimer -= dt;
-      else this.targetYaw += dt * 0.14;
+      else if (this.autoSpin) this.targetYaw += dt * 0.14;
     }
 
     const damp = Math.min(1, dt * 6.5);

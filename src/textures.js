@@ -851,10 +851,11 @@ export function loadAllTextures(maxAniso = 8) {
     tireSidewall: createTireSidewallTexture(256),
     studioFloor: createStudioFloorTexture(512),
     licensePlates: {
-      porsche911: createLicensePlateTexture('S · 992', '#17428c'),
-      gtr35: createLicensePlateTexture('GT-R 35', '#b81822'),
-      aventador: createLicensePlateTexture('LP 780-4', '#17428c'),
       f40: createLicensePlateTexture('F40 · 89', '#1b5e32'),
+      huracan: createLicensePlateTexture('LP 640-4', '#17428c'),
+      porsche911: createLicensePlateTexture('911 · 992', '#17428c'),
+      gtr35: createLicensePlateTexture('GT-R 35', '#b81822'),
+      bmw_m5: createLicensePlateTexture('M5 · CS', '#17428c'),
     },
   };
 }

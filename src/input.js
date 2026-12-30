@@ -38,6 +38,7 @@ export class InputManager {
     this.p1 = { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false };
     this.p2 = { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false };
     this.touchP1 = { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false };
+    this.remote = [this._emptyRemote(), this._emptyRemote(), this._emptyRemote(), this._emptyRemote()];
     this.touchActive = false;
     this.autoGas = false;
     try {
@@ -46,8 +47,31 @@ export class InputManager {
     this.onPause = null;
     this.onRestart = null;
     this.onAnyStart = null;
+    this.onCameraCycle = null;
+    this.onShiftUp = null;
+    this.onShiftDown = null;
+    this.onResetTrack = null;
+    this.lookBack = false;
+    this.tiltEnabled = false;
+    this.tiltAxis = 0;
+    this.steerSensitivity = 1.0;
+    this._gpPrevButtons = [[], [], [], []];
     this.locked = false;
     this.rebindCallback = null;
+
+    this._onDeviceOrientation = (e) => {
+      if (!this.tiltEnabled) return;
+      const isLandscape = window.innerWidth > window.innerHeight;
+      const raw = isLandscape ? (e.beta || 0) : (e.gamma || 0);
+      // Deadzone 2.5°, max lock at 26°
+      const dz = 2.5;
+      let val = 0;
+      if (Math.abs(raw) > dz) {
+        val = (raw - Math.sign(raw) * dz) / 24;
+      }
+      this.tiltAxis = Math.max(-1, Math.min(1, -val * this.steerSensitivity));
+    };
+    window.addEventListener('deviceorientation', this._onDeviceOrientation);
 
     this._onKeyDown = (e) => {
       // Allow normal typing inside custom player name inputs!
@@ -84,15 +108,33 @@ export class InputManager {
           if (this.onRestart) this.onRestart();
           return;
         }
+        if (code === 'KeyC') {
+          if (this.onCameraCycle) this.onCameraCycle();
+          return;
+        }
+        if (code === 'KeyX' || code === 'BracketRight') {
+          if (this.onShiftUp) this.onShiftUp();
+          return;
+        }
+        if (code === 'KeyZ' || code === 'BracketLeft') {
+          if (this.onShiftDown) this.onShiftDown();
+          return;
+        }
+        if (code === 'KeyT') {
+          if (this.onResetTrack) this.onResetTrack();
+          return;
+        }
         if (code === 'Enter' || code === 'Space') {
           if (this.onAnyStart) this.onAnyStart();
         }
       }
+      if (code === 'KeyV') this.lookBack = true;
       this.keys.add(code);
       this._updateStates();
     };
 
     this._onKeyUp = (e) => {
+      if (e.code === 'KeyV') this.lookBack = false;
       this.keys.delete(e.code);
       this._updateStates();
     };
@@ -199,23 +241,123 @@ export class InputManager {
     if (!this.touchActive) this.clearTouch();
   }
 
-  getPlayerInput(index) {
-    if (this.locked) {
-      return { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false };
+  setTiltEnabled(enabled) {
+    this.tiltEnabled = !!enabled;
+    if (!this.tiltEnabled) this.tiltAxis = 0;
+  }
+
+  pollGamepad(gpIndex = 0) {
+    if (typeof navigator === 'undefined' || !navigator.getGamepads) return null;
+    const connected = Array.from(navigator.getGamepads()).filter((p) => p && p.connected);
+    const gp = connected[gpIndex];
+    if (!gp) return null;
+
+    if (!this._gpPrevButtons[gpIndex]) this._gpPrevButtons[gpIndex] = [];
+    const prev = this._gpPrevButtons[gpIndex];
+    const btn = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
+    const val = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0);
+    const justPressed = (i) => btn(i) && !prev[i];
+
+    if (justPressed(9) && this.onPause) this.onPause();             // Start
+    if (justPressed(3) && this.onCameraCycle) this.onCameraCycle(gpIndex); // Y / Triangle
+    if (justPressed(5) && this.onShiftUp) this.onShiftUp(gpIndex);   // RB / R1
+    if (justPressed(4) && this.onShiftDown) this.onShiftDown(gpIndex); // LB / L1
+
+    const rawX = gp.axes[0] || 0;
+    const steer = Math.abs(rawX) > 0.12 ? -Math.max(-1, Math.min(1, rawX)) : 0;
+    this._gpPrevButtons[gpIndex] = gp.buttons.map((b) => !!b.pressed);
+
+    return {
+      throttle: val(7),
+      brake: val(6),
+      left: steer > 0 ? steer : 0,
+      right: steer < 0 ? -steer : 0,
+      handbrake: btn(0), // A / Cross
+      turbo: btn(1),     // B / Circle
+      lookBack: btn(2),  // X / Square
+    };
+  }
+
+  _emptyRemote() {
+    return { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false, lookBack: false };
+  }
+
+  setRemoteInput(slot, data) {
+    if (slot < 0 || slot > 3) return;
+    if (!data) {
+      this.clearRemote(slot);
+      return;
     }
-    if (index !== 0) return this.p2;
+    const clamp01 = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0;
+    };
+    const r = this.remote[slot];
+    r.throttle = clamp01(data.throttle);
+    r.brake = clamp01(data.brake);
+    r.left = clamp01(data.left);
+    r.right = clamp01(data.right);
+    r.handbrake = !!data.handbrake;
+    r.turbo = !!data.turbo;
+    r.lookBack = !!data.lookBack;
+  }
+
+  clearRemote(slot) {
+    if (slot === undefined) {
+      for (let i = 0; i < 4; i++) this.remote[i] = this._emptyRemote();
+      return;
+    }
+    if (slot >= 0 && slot <= 3) {
+      this.remote[slot] = this._emptyRemote();
+    }
+  }
+
+  getPlayerInput(index) {
+    if (this.locked || index < 0 || index > 3) {
+      return { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false, lookBack: false };
+    }
+    const r = this.remote[index];
+    const gp = this.pollGamepad(index);
+
+    if (index === 1) {
+      return {
+        throttle: Math.max(this.p2.throttle, r.throttle, gp ? gp.throttle : 0),
+        brake: Math.max(this.p2.brake, r.brake, gp ? gp.brake : 0),
+        left: Math.max(this.p2.left, r.left, gp ? gp.left : 0),
+        right: Math.max(this.p2.right, r.right, gp ? gp.right : 0),
+        handbrake: this.p2.handbrake || r.handbrake || (gp ? gp.handbrake : false),
+        turbo: this.p2.turbo || r.turbo || (gp ? gp.turbo : false),
+        lookBack: !!r.lookBack || (gp ? gp.lookBack : false),
+      };
+    }
+
+    if (index >= 2) {
+      return {
+        throttle: Math.max(r.throttle, gp ? gp.throttle : 0),
+        brake: Math.max(r.brake, gp ? gp.brake : 0),
+        left: Math.max(r.left, gp ? gp.left : 0),
+        right: Math.max(r.right, gp ? gp.right : 0),
+        handbrake: r.handbrake || (gp ? gp.handbrake : false),
+        turbo: r.turbo || (gp ? gp.turbo : false),
+        lookBack: !!r.lookBack || (gp ? gp.lookBack : false),
+      };
+    }
 
     const kb = this.p1;
     const t = this.touchP1;
-    const brake = Math.max(kb.brake, t.brake);
+    const brake = Math.max(kb.brake, t.brake, r.brake, gp ? gp.brake : 0);
     const autoThrottle = (this.touchActive && this.autoGas && brake < 0.1) ? 1 : 0;
+    const tiltL = (this.tiltEnabled && this.tiltAxis > 0) ? this.tiltAxis : 0;
+    const tiltR = (this.tiltEnabled && this.tiltAxis < 0) ? -this.tiltAxis : 0;
+
     return {
-      throttle: Math.max(kb.throttle, t.throttle, autoThrottle),
+      throttle: Math.max(kb.throttle, t.throttle, r.throttle, gp ? gp.throttle : 0, autoThrottle),
       brake,
-      left: Math.max(kb.left, t.left),
-      right: Math.max(kb.right, t.right),
-      handbrake: kb.handbrake || t.handbrake,
-      turbo: kb.turbo || t.turbo,
+      left: Math.max(kb.left, t.left, r.left, tiltL, gp ? gp.left : 0),
+      right: Math.max(kb.right, t.right, r.right, tiltR, gp ? gp.right : 0),
+      handbrake: kb.handbrake || t.handbrake || r.handbrake || (gp ? gp.handbrake : false),
+      turbo: kb.turbo || t.turbo || r.turbo || (gp ? gp.turbo : false),
+      lookBack: this.lookBack || r.lookBack || (gp ? gp.lookBack : false),
     };
   }
 
@@ -223,5 +365,6 @@ export class InputManager {
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
     window.removeEventListener('blur', this._onBlur);
+    window.removeEventListener('deviceorientation', this._onDeviceOrientation);
   }
 }

@@ -1092,6 +1092,35 @@ export function buildTrack(scene, textures, { csm = null, quality } = {}) {
   group.add(skidMesh);
   let skidCursor = 0;
 
+  // Glowing 3D Checkpoint Gate Arch (visible during Checkpoint Rush mode)
+  const chkGroup = new THREE.Group();
+  const chkMat = new THREE.MeshBasicMaterial({
+    color: 0x00f0ff,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  for (const side of [-1, 1]) {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 9.2, 0.65), chkMat);
+    pillar.position.set(side * (halfW + 0.6), 4.6, 0);
+    chkGroup.add(pillar);
+  }
+  const chkTop = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 1.8, 0.75, 0.65), chkMat);
+  chkTop.position.set(0, 9.1, 0);
+  chkGroup.add(chkTop);
+  chkGroup.visible = false;
+  group.add(chkGroup);
+
+  function setCheckpointStation(idx, visible) {
+    chkGroup.visible = !!visible;
+    if (!visible) return;
+    const st = stations[(idx + samples) % samples];
+    chkGroup.position.copy(st.pos);
+    chkGroup.rotation.y = Math.atan2(st.tangent.x, st.tangent.z);
+  }
+
   scene.add(group);
 
   // Fast exact interpolated track lookup (smooth across banked curves & elevation changes!)
@@ -1304,6 +1333,7 @@ export function buildTrack(scene, textures, { csm = null, quality } = {}) {
     setStartLights,
     setDynamicEnvMap,
     setWetSurfacesVisible,
+    setCheckpointStation,
     applyEnvironment,
     updateQuality,
     update,

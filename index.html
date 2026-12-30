@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=26" />
+  <link rel="stylesheet" href="./styles.css?v=30" />
   <script type="importmap">
     {
       "imports": {
@@ -23,8 +23,20 @@
 <body>
   <canvas id="game-canvas"></canvas>
 
-  <!-- Split-Screen Center Divider -->
+  <!-- Sleek Boot Loader / Error Recovery Overlay -->
+  <div id="boot-loader" class="boot-loader">
+    <div class="bl-card">
+      <div class="bl-logo">TURBO RIVALS</div>
+      <div class="bl-spinner" aria-hidden="true"></div>
+      <div class="bl-title">WARMING UP SHOWROOM</div>
+      <div class="bl-sub">Loading 3D studio lighting, reflections &amp; 5 supercars...</div>
+      <button id="btn-boot-reload" class="btn-primary hidden" type="button" onclick="location.reload()">RELOAD GAME</button>
+    </div>
+  </div>
+
+  <!-- Split-Screen Dividers (1st vertical/2P-horiz, 2nd horizontal for 3P/4P quad) -->
   <div id="split-divider" class="split-divider vertical hidden"></div>
+  <div id="split-divider-h" class="split-divider horizontal hidden"></div>
 
   <!-- Live Racing HUD (two independent broadcast-grade player overlays) -->
   <div id="hud-layer" class="hud-layer vertical hidden">
@@ -72,7 +84,7 @@
             <div class="tacho-center">
               <div class="gear-pill"><span id="p1-gear">1</span></div>
               <div class="speed-num" id="p1-speed">0</div>
-              <div class="speed-unit">KM/H</div>
+              <div class="speed-unit" id="p1-speed-unit">KM/H</div>
             </div>
           </div>
           <div class="pod-bars">
@@ -133,7 +145,7 @@
             <div class="tacho-center">
               <div class="gear-pill"><span id="p2-gear">1</span></div>
               <div class="speed-num" id="p2-speed">0</div>
-              <div class="speed-unit">KM/H</div>
+              <div class="speed-unit" id="p2-speed-unit">KM/H</div>
             </div>
           </div>
           <div class="pod-bars">
@@ -150,8 +162,145 @@
       </div>
     </section>
 
-    <!-- Shared Center Minimap + FPS / Pause button -->
+    <!-- Player 3 Viewport HUD -->
+    <section id="p3-hud" class="viewport-hud p3-hud">
+      <div id="p3-flash" class="damage-flash"></div>
+      <div class="hud-top">
+        <div class="hud-cluster">
+          <div id="p3-driver-tag" class="driver-tag p3">PLAYER 3 · 458</div>
+          <div class="stat-pill"><span class="stat-label">POS</span><span id="p3-pos" class="stat-val">3RD</span></div>
+          <div class="stat-pill"><span class="stat-label">LAP</span><span id="p3-lap" class="stat-val">1/3</span></div>
+          <div id="p3-gap" class="gap-chip">+0.00s</div>
+        </div>
+        <div class="hud-cluster right">
+          <div class="timer-box">
+            <div class="timer-label">RACE TIME</div>
+            <div id="p3-timer" class="timer-val">00:00.00</div>
+          </div>
+          <div class="timer-box small">
+            <div class="timer-label">BEST LAP</div>
+            <div id="p3-best" class="timer-val">--:--.--</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="p3-wrong" class="alert-banner">WRONG WAY</div>
+      <div id="p3-finish" class="finish-badge">FINISHED</div>
+
+      <div class="hud-bottom">
+        <div class="status-chips">
+          <div id="p3-drift" class="drift-chip">DRIFT</div>
+          <div id="p3-hazard" class="hazard-chip">OIL SLICK!</div>
+        </div>
+
+        <div class="telemetry-pod p3">
+          <div id="p3-shift-leds" class="shift-leds" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="tacho-wrap">
+            <svg class="tacho-svg" viewBox="0 0 180 124" aria-hidden="true">
+              <path class="tacho-track" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" />
+              <path class="tacho-redzone" d="M 131.5 36.2 A 62 62 0 0 1 143.7 113.0" />
+              <path id="p3-rpm-arc" class="tacho-arc p3" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" stroke-dasharray="260" stroke-dashoffset="260" />
+            </svg>
+            <div class="tacho-center">
+              <div class="gear-pill"><span id="p3-gear">1</span></div>
+              <div class="speed-num" id="p3-speed">0</div>
+              <div class="speed-unit" id="p3-speed-unit">KM/H</div>
+            </div>
+          </div>
+          <div class="pod-bars">
+            <div class="pod-bar-row">
+              <span class="bar-lbl turbo">TURBO</span>
+              <div class="bar-track"><div id="p3-turbo" class="turbo-fill"></div></div>
+            </div>
+            <div class="pod-bar-row">
+              <span class="bar-lbl hp">HP</span>
+              <div class="bar-track"><div id="p3-hp" class="hp-fill"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Player 4 Viewport HUD -->
+    <section id="p4-hud" class="viewport-hud p4-hud">
+      <div id="p4-flash" class="damage-flash"></div>
+      <div class="hud-top">
+        <div class="hud-cluster">
+          <div id="p4-driver-tag" class="driver-tag p4">PLAYER 4 · M5</div>
+          <div class="stat-pill"><span class="stat-label">POS</span><span id="p4-pos" class="stat-val">4TH</span></div>
+          <div class="stat-pill"><span class="stat-label">LAP</span><span id="p4-lap" class="stat-val">1/3</span></div>
+          <div id="p4-gap" class="gap-chip">+0.00s</div>
+        </div>
+        <div class="hud-cluster right">
+          <div class="timer-box">
+            <div class="timer-label">RACE TIME</div>
+            <div id="p4-timer" class="timer-val">00:00.00</div>
+          </div>
+          <div class="timer-box small">
+            <div class="timer-label">BEST LAP</div>
+            <div id="p4-best" class="timer-val">--:--.--</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="p4-wrong" class="alert-banner">WRONG WAY</div>
+      <div id="p4-finish" class="finish-badge">FINISHED</div>
+
+      <div class="hud-bottom">
+        <div class="status-chips">
+          <div id="p4-drift" class="drift-chip">DRIFT</div>
+          <div id="p4-hazard" class="hazard-chip">OIL SLICK!</div>
+        </div>
+
+        <div class="telemetry-pod p4">
+          <div id="p4-shift-leds" class="shift-leds" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="tacho-wrap">
+            <svg class="tacho-svg" viewBox="0 0 180 124" aria-hidden="true">
+              <path class="tacho-track" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" />
+              <path class="tacho-redzone" d="M 131.5 36.2 A 62 62 0 0 1 143.7 113.0" />
+              <path id="p4-rpm-arc" class="tacho-arc p4" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" stroke-dasharray="260" stroke-dashoffset="260" />
+            </svg>
+            <div class="tacho-center">
+              <div class="gear-pill"><span id="p4-gear">1</span></div>
+              <div class="speed-num" id="p4-speed">0</div>
+              <div class="speed-unit" id="p4-speed-unit">KM/H</div>
+            </div>
+          </div>
+          <div class="pod-bars">
+            <div class="pod-bar-row">
+              <span class="bar-lbl turbo">TURBO</span>
+              <div class="bar-track"><div id="p4-turbo" class="turbo-fill"></div></div>
+            </div>
+            <div class="pod-bar-row">
+              <span class="bar-lbl hp">HP</span>
+              <div class="bar-track"><div id="p4-hp" class="hp-fill"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shared Center Minimap + Mode Banner + Camera/Distance + FPS / Pause button -->
     <button id="fps-badge" class="fps-badge" title="Pause / Settings (P or Esc)">60 FPS · HIGH</button>
+    <div id="hud-meta-strip" class="hud-meta-strip">
+      <button id="btn-hud-cam" class="hud-mini-btn" type="button" title="Switch Camera (C)">CAM: <span id="hud-cam-label">CHASE</span></button>
+      <button id="btn-hud-reset" class="hud-mini-btn" type="button" title="Reset Car to Track (T)">RESET (T)</button>
+      <span id="hud-distance" class="hud-dist-pill">0.00 KM</span>
+    </div>
+    <div id="style-feed" class="style-feed" aria-live="polite"></div>
+    <div id="mode-banner" class="mode-banner hidden">
+      <div id="mode-banner-main" class="mb-main">0 PTS</div>
+      <div id="mode-banner-sub" class="mb-sub">TIME 90s</div>
+    </div>
+    <div id="ach-toast" class="ach-toast" aria-live="polite">
+      <div class="at-kicker">ACHIEVEMENT UNLOCKED</div>
+      <div id="ach-toast-title" class="at-title">First Victory</div>
+      <div id="ach-toast-sub" class="at-sub">+500 CR</div>
+    </div>
     <button id="btn-mobile-pause" class="mobile-pause-btn" aria-label="Pause Race" title="Pause">
       <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
     </button>
@@ -190,6 +339,8 @@
     <!-- Right Thumb Pedals & Boost Cluster -->
     <div class="tc-right">
       <div class="tc-actions-top">
+        <button id="btn-shift-down" class="tc-pad tc-action shift hidden" type="button" aria-label="Shift Down"><span>-</span></button>
+        <button id="btn-shift-up" class="tc-pad tc-action shift hidden" type="button" aria-label="Shift Up"><span>+</span></button>
         <button id="btn-touch-turbo" class="tc-pad tc-action turbo" type="button" aria-label="Turbo Boost">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
           <span>TURBO</span>
@@ -241,9 +392,11 @@
         </div>
       </div>
 
-      <div class="mode-switch" id="start-mode-btns" role="tablist" aria-label="Game Mode">
-        <button data-mode="single" role="tab">SINGLE PLAYER</button>
-        <button data-mode="multi" class="active" role="tab">2P SPLIT</button>
+      <div class="mode-switch" id="start-mode-btns" role="tablist" aria-label="Player Count">
+        <button data-players="1" role="tab">1P</button>
+        <button data-players="2" class="active" role="tab">2P</button>
+        <button data-players="3" role="tab">3P</button>
+        <button data-players="4" role="tab">4P</button>
       </div>
 
       <div class="sr-tools">
@@ -251,13 +404,17 @@
           <button data-mood="studio" class="active" title="Studio Lighting">STUDIO</button>
           <button data-mood="sunset" title="Sunset Lighting">SUNSET</button>
           <button data-mood="night" title="Night Garage">NIGHT</button>
+          <button data-mood="neon" title="Neon Cyberpunk">NEON</button>
         </div>
 
-        <button id="btn-cam-preset" class="sr-tool-btn" title="Cycle Camera Angle">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M4 8h3l2-2h6l2 2h3v10H4V8z"/><circle cx="12" cy="13" r="3"/>
-          </svg>
-          <span id="cam-preset-label">HERO</span>
+        <button id="btn-rev-engine" class="sr-tool-btn sr-rev-btn" type="button" title="Rev Engine &amp; Exhaust Flames">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c2.5 3.2 4 5.8 4 8.5a4 4 0 1 1-8 0C8 7.8 9.5 5.2 12 2z"/></svg>
+          <span>REV</span>
+        </button>
+
+        <button id="btn-open-compare" class="sr-tool-btn" type="button" title="Compare Two Cars Side-by-Side">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 18V8M10 18V4M16 18v-7M22 18v-4"/></svg>
+          <span>COMPARE</span>
         </button>
 
         <button id="btn-lights-toggle" class="sr-tool-btn" title="Toggle Headlights">
@@ -272,6 +429,16 @@
             <rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h2M11 10h2M16 10h2M8 14h8"/>
           </svg>
           <span>KEYS</span>
+        </button>
+
+        <button id="btn-sr-settings" class="sr-tool-btn" title="Game Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+
+        <button id="btn-profile" class="sr-tool-btn sr-credits-pill" title="Player Profile, Stats &amp; Achievements">
+          <span id="credits-display">1,500 CR</span>
         </button>
 
         <button id="btn-sr-audio" class="sr-tool-btn active" title="Toggle Audio">
@@ -311,56 +478,123 @@
         <div class="sr-focus-tabs multi-only" id="player-focus-tabs">
           <button data-focus="p1" class="active"><span class="p-dot p1"></span>P1</button>
           <button data-focus="p2"><span class="p-dot p2"></span>P2</button>
-          <button data-focus="both">BOTH</button>
+          <button data-focus="p3" class="p3-tab hidden"><span class="p-dot p3"></span>P3</button>
+          <button data-focus="p4" class="p4-tab hidden"><span class="p-dot p4"></span>P4</button>
+          <button data-focus="both" class="split-2p-only">BOTH</button>
         </div>
 
         <div class="sr-driver-row">
           <span id="active-driver-accent" class="sr-accent-bar p1"></span>
           <input id="p1-name-input" class="sr-name-input" type="text" maxlength="14" value="PLAYER 1" aria-label="Player 1 name" />
           <input id="p2-name-input" class="sr-name-input hidden" type="text" maxlength="14" value="PLAYER 2" aria-label="Player 2 name" />
-          <span id="spec-class-badge" class="sr-class-badge">SPORTS</span>
+          <input id="p3-name-input" class="sr-name-input hidden" type="text" maxlength="14" value="PLAYER 3" aria-label="Player 3 name" />
+          <input id="p4-name-input" class="sr-name-input hidden" type="text" maxlength="14" value="PLAYER 4" aria-label="Player 4 name" />
+          <span id="spec-class-badge" class="sr-class-badge">ICON</span>
         </div>
 
         <div class="sr-vehicle-header">
-          <div id="spec-origin" class="sr-origin">STUTTGART, DE · 992 GENERATION</div>
-          <div id="spec-brand" class="sr-brand-name">PORSCHE</div>
-          <h2 id="spec-model" class="sr-model-name">911 Carrera S</h2>
+          <div id="spec-origin" class="sr-origin">MARANELLO, IT · 1989 TWIN-TURBO</div>
+          <div id="spec-brand" class="sr-brand-name">FERRARI</div>
+          <h2 id="spec-model" class="sr-model-name">F40</h2>
         </div>
 
-        <div class="sr-tech-grid">
-          <div class="tech-cell"><span>POWER</span><strong id="spec-hp">450 HP</strong></div>
-          <div class="tech-cell"><span>ENGINE</span><strong id="spec-engine">3.0L TT FLAT-6</strong></div>
-          <div class="tech-cell"><span>0–100</span><strong id="spec-accel-time">3.5 s</strong></div>
-          <div class="tech-cell"><span>WEIGHT</span><strong id="spec-weight">1,410 kg</strong></div>
+        <div class="sr-panel-tabs three-tabs" id="garage-tabs">
+          <button data-gtab="specs" class="active">SPECS</button>
+          <button data-gtab="tuning">TUNING</button>
+          <button data-gtab="style">STYLE</button>
         </div>
 
-        <div class="sr-perf-bars">
-          <div class="perf-row">
-            <span>TOP SPEED</span>
-            <div class="perf-track"><div id="bar-speed" class="perf-fill" style="width:90%"></div></div>
-            <strong id="val-speed">308</strong>
+        <div id="garage-pane-specs" class="garage-pane">
+          <div class="sr-tech-grid">
+            <div class="tech-cell"><span>POWER</span><strong id="spec-hp">471 HP</strong></div>
+            <div class="tech-cell"><span>ENGINE</span><strong id="spec-engine">2.9L TT V8</strong></div>
+            <div class="tech-cell"><span>0–100</span><strong id="spec-accel-time">3.7 s</strong></div>
+            <div class="tech-cell"><span>WEIGHT</span><strong id="spec-weight">1,150 kg</strong></div>
           </div>
-          <div class="perf-row">
-            <span>ACCEL</span>
-            <div class="perf-track"><div id="bar-accel" class="perf-fill" style="width:89%"></div></div>
-            <strong id="val-accel">89</strong>
+
+          <div class="sr-perf-bars">
+            <div class="perf-row">
+              <span>TOP SPEED</span>
+              <div class="perf-track dual"><div id="bar-speed" class="perf-fill" style="width:90%"></div><div id="bar-speed-tuned" class="perf-fill-tuned" style="width:0%"></div></div>
+              <strong id="val-speed">324</strong>
+            </div>
+            <div class="perf-row">
+              <span>ACCEL</span>
+              <div class="perf-track dual"><div id="bar-accel" class="perf-fill" style="width:91%"></div><div id="bar-accel-tuned" class="perf-fill-tuned" style="width:0%"></div></div>
+              <strong id="val-accel">91</strong>
+            </div>
+            <div class="perf-row">
+              <span>BRAKING</span>
+              <div class="perf-track dual"><div id="bar-braking" class="perf-fill" style="width:86%"></div><div id="bar-braking-tuned" class="perf-fill-tuned" style="width:0%"></div></div>
+              <strong id="val-braking">86</strong>
+            </div>
+            <div class="perf-row">
+              <span>HANDLING</span>
+              <div class="perf-track dual"><div id="bar-grip" class="perf-fill" style="width:90%"></div><div id="bar-grip-tuned" class="perf-fill-tuned" style="width:0%"></div></div>
+              <strong id="val-grip">90</strong>
+            </div>
           </div>
-          <div class="perf-row">
-            <span>HANDLING</span>
-            <div class="perf-track"><div id="bar-grip" class="perf-fill" style="width:97%"></div></div>
-            <strong id="val-grip">97</strong>
+          <div id="spec-compare-note" class="spec-compare-note"></div>
+        </div>
+
+        <div id="garage-pane-tuning" class="garage-pane hidden">
+          <div id="tuning-shop-list" class="tuning-shop-list"></div>
+          <div class="spec-compare-note">Upgrades persist per car &amp; boost real race physics.</div>
+        </div>
+
+        <div id="garage-pane-style" class="garage-pane hidden">
+          <div class="sr-paint-section" style="border-top:none;padding-top:0;">
+            <div class="sr-sec-head">
+              <span>PAINT COLOR</span>
+              <strong id="paint-name-label">Rosso Corsa</strong>
+            </div>
+            <div id="paint-picker" class="sr-paint-swatches"></div>
+          </div>
+
+          <div class="sr-cust-block">
+            <span class="opt-label">FINISH</span>
+            <div id="finish-picker" class="seg-btns compact-seg">
+              <button data-finish="metallic" class="active">Metallic</button>
+              <button data-finish="gloss">Gloss</button>
+              <button data-finish="matte">Matte</button>
+              <button data-finish="carbon">Satin</button>
+            </div>
+          </div>
+
+          <div class="sr-cust-block">
+            <span class="opt-label">WHEELS</span>
+            <div id="rim-picker" class="seg-btns compact-seg">
+              <button data-rim="stock" class="active">Stock</button>
+              <button data-rim="silver">Silver</button>
+              <button data-rim="gunmetal">Gun</button>
+              <button data-rim="gold">Bronze</button>
+              <button data-rim="obsidian">Blk</button>
+            </div>
+          </div>
+
+          <div class="sr-cust-block">
+            <span class="opt-label">BRAKE CALIPERS</span>
+            <div id="caliper-picker" class="sr-mini-swatches"></div>
+          </div>
+
+          <div class="sr-cust-block">
+            <span class="opt-label">REAR AERO</span>
+            <div id="spoiler-picker" class="seg-btns compact-seg">
+              <button data-spoiler="stock" class="active">Stock</button>
+              <button data-spoiler="lip">Ducktail</button>
+              <button data-spoiler="gt3">GT Wing</button>
+            </div>
+          </div>
+
+          <div class="sr-cust-block">
+            <span class="opt-label">UNDERBODY NEON</span>
+            <div id="underglow-picker" class="sr-mini-swatches"></div>
           </div>
         </div>
 
-        <div class="sr-paint-section">
-          <div class="sr-sec-head">
-            <span>FACTORY FINISH</span>
-            <strong id="paint-name-label">GT Silver Metallic</strong>
-          </div>
-          <div id="paint-picker" class="sr-paint-swatches"></div>
-        </div>
+        <button id="btn-unlock-car" class="btn-unlock hidden" type="button">UNLOCK FOR 3,500 CR</button>
 
-        <div id="active-key-hint" class="sr-key-hint">WASD · L-SHIFT Drift · E Turbo</div>
+        <div id="active-key-hint" class="sr-key-hint">WASD · C Cam · V Rear · E Turbo</div>
       </aside>
 
       <!-- Right Floating Panel: Circuit & Event Setup -->
@@ -369,7 +603,17 @@
           <span>CIRCUIT &amp; SETUP</span>
           <button id="btn-close-right" class="drawer-close" type="button" aria-label="Close circuit panel">×</button>
         </div>
-        <div class="sr-sec-head"><span>CIRCUIT</span><strong id="track-meta-label">4.6 KM · 14 CORNERS</strong></div>
+        <div class="sr-sec-head"><span>GAME MODE</span><strong id="mode-desc-label">Lap Race</strong></div>
+        <div id="start-gamemode-btns" class="sr-mode-grid">
+          <button data-gamemode="race" class="active">RACE</button>
+          <button data-gamemode="timetrial">TRIAL</button>
+          <button data-gamemode="drift">DRIFT</button>
+          <button data-gamemode="checkpoint">CHKPT</button>
+          <button data-gamemode="traffic">TRAFF</button>
+          <button data-gamemode="freedrive">FREE</button>
+        </div>
+
+        <div class="sr-sec-head" style="margin-top:4px;"><span>ENVIRONMENT</span><strong id="track-meta-label">4.6 KM · 14 CORNERS</strong></div>
         <div id="start-track-btns" class="sr-track-grid">
           <button data-track="coastal" class="active">
             <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M14 42 C10 26 20 12 38 11 C54 10 58 24 72 19 C86 14 92 26 85 38 C77 50 56 44 42 46 C28 48 18 52 14 42 Z" /></svg>
@@ -385,8 +629,26 @@
           </button>
           <button data-track="city">
             <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M14 44 L14 14 L42 14 L42 26 L62 26 L62 12 L88 12 L88 34 L72 34 L72 46 L48 46 L48 38 L28 38 L28 44 Z" /></svg>
-            <div class="t-info"><strong>CITY</strong><span>TOKYO BAY, JP</span></div>
+            <div class="t-info"><strong>CITY</strong><span>SUNSET BAY</span></div>
           </button>
+          <button data-track="nightcity">
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M18 46 L12 22 L32 10 L56 10 L62 24 L86 16 L88 40 L62 48 L44 36 L26 48 Z" /></svg>
+            <div class="t-info"><strong>NEON NIGHT</strong><span>TOKYO, JP</span></div>
+          </button>
+          <button data-track="desert">
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M12 36 C16 14 38 10 52 22 C66 34 74 8 88 18 C96 28 84 48 64 46 C44 44 30 52 12 36 Z" /></svg>
+            <div class="t-info"><strong>DESERT</strong><span>MOAB, USA</span></div>
+          </button>
+        </div>
+
+        <div class="sr-opt-row" style="margin-top:4px;">
+          <span class="opt-label">TIME</span>
+          <div class="seg-btns compact-seg" id="start-tod-btns">
+            <button data-tod="auto" class="active">Auto</button>
+            <button data-tod="day">Day</button>
+            <button data-tod="sunset">Sunset</button>
+            <button data-tod="night">Night</button>
+          </div>
         </div>
 
         <div class="sr-sec-head" style="margin-top:10px;"><span>CONDITIONS</span></div>
@@ -465,9 +727,17 @@
       </aside>
     </div>
 
-    <!-- Bottom Floating Bar: Garage Carousel & Race Launch -->
+    <!-- Bottom Floating Bar: Camera Angle Strip + Garage Carousel & Race Launch -->
     <footer class="sr-bottom">
-      <div class="sr-orbit-hint">DRAG TO ORBIT · SCROLL TO ZOOM · PRESS P TO PAUSE IN RACE</div>
+      <div class="sr-cam-strip sr-interactive" id="sr-cam-strip" aria-label="Showroom Camera Angles">
+        <button data-cam="hero" class="active" type="button">HERO</button>
+        <button data-cam="front" type="button">FRONT</button>
+        <button data-cam="side" type="button">SIDE</button>
+        <button data-cam="rear" type="button">REAR</button>
+        <button data-cam="top" type="button">TOP</button>
+        <button id="btn-cam-spin" class="active" type="button">SPIN</button>
+      </div>
+      <div class="sr-orbit-hint">DRAG TO ORBIT · SCROLL TO ZOOM · T RESET CAR · P PAUSE</div>
       <div class="sr-bottom-row sr-interactive">
         <div id="car-carousel" class="sr-carousel" aria-label="Select Vehicle"></div>
         <div class="sr-launch">
@@ -478,7 +748,301 @@
           </button>
         </div>
       </div>
+      <div class="sr-ps5-bar sr-interactive">
+        <button id="btn-play-ps5" class="btn-ps5-mode" type="button">
+          <svg class="ps5-pad-svg" viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7.5 6.5h21a5 5 0 0 1 4.9 4l1.3 6.8a3.2 3.2 0 0 1-5.6 2.7l-3.4-3.7H10.3l-3.4 3.7a3.2 3.2 0 0 1-5.6-2.7l1.3-6.8a5 5 0 0 1 4.9-4z"/>
+            <path d="M9.5 10.5v4M7.5 12.5h4M25.5 11h.01M27.5 13h.01M23.5 13h.01M25.5 15h.01"/>
+          </svg>
+          <span class="ps5-btn-title">PLAY IT AS PS5</span>
+          <span id="ps5-btn-badge" class="ps5-btn-badge">LAPTOP / TV SCREEN + PHONE CONTROLLERS</span>
+        </button>
+      </div>
     </footer>
+  </div>
+
+  <!-- FLOATING HOST STATUS PILL (Visible while hosting PS5 Console Mode) -->
+  <button id="ps5-host-pill" class="ps5-host-pill hidden" type="button" title="Open PS5 Controller Pairing">
+    <span class="ps5-dot"></span>
+    <span id="ps5-host-pill-text">PS5 HOST · ---- · 0/4</span>
+  </button>
+
+  <!-- PLAY IT AS PS5 MODAL (Role Picker & Host QR Pairing Lobby) -->
+  <div id="ps5-modal" class="overlay-screen hidden">
+    <div class="modal-card ps5-modal-card">
+      <div class="ps5-modal-header">
+        <div>
+          <div class="brand-kicker ps5-kicker">DUALSENSE WIRELESS LINK</div>
+          <h2 class="modal-title">PLAY IT AS PS5</h2>
+        </div>
+        <button id="btn-ps5-modal-close" class="drawer-close ps5-x" type="button" aria-label="Close PS5 modal">×</button>
+      </div>
+
+      <!-- View 1: Choose Role (Any device can be Host OR Controller) -->
+      <div id="ps5-role-view" class="ps5-role-view">
+        <p class="ps5-sub">Turn a laptop, TV, or spare phone into the hosting game screen and drive wirelessly with your phones as PS5 DualSense controllers.</p>
+        <div class="ps5-role-grid">
+          <button id="btn-ps5-choose-host" class="ps5-role-card host" type="button">
+            <span id="ps5-rec-host" class="ps5-rec-tag">RECOMMENDED</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            <strong>HOST SCREEN</strong>
+            <span>Use this screen as the TV / Console display &amp; show QR code</span>
+          </button>
+          <button id="btn-ps5-choose-controller" class="ps5-role-card ctrl" type="button">
+            <span id="ps5-rec-ctrl" class="ps5-rec-tag hidden">RECOMMENDED</span>
+            <svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.5 6.5h21a5 5 0 0 1 4.9 4l1.3 6.8a3.2 3.2 0 0 1-5.6 2.7l-3.4-3.7H10.3l-3.4 3.7a3.2 3.2 0 0 1-5.6-2.7l1.3-6.8a5 5 0 0 1 4.9-4z"/><path d="M9.5 10.5v4M7.5 12.5h4M25.5 11h.01M27.5 13h.01M23.5 13h.01M25.5 15h.01"/></svg>
+            <strong>PHONE CONTROLLER</strong>
+            <span>Turn this phone into a wireless PS5 DualSense controller</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- View 2: Host Screen Lobby (QR + Room Code + Connected Slots) -->
+      <div id="ps5-host-view" class="ps5-host-view hidden">
+        <div class="ps5-host-grid">
+          <div class="ps5-qr-col">
+            <div id="ps5-qr-box" class="ps5-qr-box" aria-label="QR Code"></div>
+            <div class="ps5-scan-hint">Scan with your phone camera to open the controller instantly</div>
+          </div>
+          <div class="ps5-info-col">
+            <div class="ps5-status-row">
+              <span id="ps5-host-status" class="ps5-status-chip">CONNECTING...</span>
+              <button id="btn-ps5-host-fs" class="sr-tool-btn" type="button" title="Fullscreen Display">FULLSCREEN</button>
+            </div>
+            <div class="ps5-code-wrap">
+              <span class="ps5-code-label">ROOM CODE</span>
+              <div id="ps5-room-code" class="ps5-room-code">----</div>
+            </div>
+            <div class="ps5-link-actions">
+              <button id="btn-ps5-copy-link" class="btn-secondary ps5-copy-btn" type="button">COPY JOIN LINK</button>
+            </div>
+            <div class="ps5-mode-quick">
+              <span class="opt-label">PLAYERS</span>
+              <div id="ps5-host-mode-btns" class="seg-btns compact-seg">
+                <button data-ps5-players="1" type="button">1P</button>
+                <button data-ps5-players="2" class="active" type="button">2P</button>
+                <button data-ps5-players="3" type="button">3P</button>
+                <button data-ps5-players="4" type="button">4P</button>
+              </div>
+            </div>
+            <div class="ps5-slots">
+              <div id="ps5-slot-0" class="ps5-slot-card p1">
+                <div class="ps5-slot-badge">P1</div>
+                <div class="ps5-slot-info">
+                  <strong class="ps5-slot-name">Waiting...</strong>
+                  <span class="ps5-slot-meta">Scan QR or code</span>
+                </div>
+                <button class="ps5-kick-btn hidden" data-kick="0" type="button" title="Disconnect P1">×</button>
+              </div>
+              <div id="ps5-slot-1" class="ps5-slot-card p2">
+                <div class="ps5-slot-badge">P2</div>
+                <div class="ps5-slot-info">
+                  <strong class="ps5-slot-name">Waiting...</strong>
+                  <span class="ps5-slot-meta">Optional</span>
+                </div>
+                <button class="ps5-kick-btn hidden" data-kick="1" type="button" title="Disconnect P2">×</button>
+              </div>
+              <div id="ps5-slot-2" class="ps5-slot-card p3">
+                <div class="ps5-slot-badge">P3</div>
+                <div class="ps5-slot-info">
+                  <strong class="ps5-slot-name">Waiting...</strong>
+                  <span class="ps5-slot-meta">Optional</span>
+                </div>
+                <button class="ps5-kick-btn hidden" data-kick="2" type="button" title="Disconnect P3">×</button>
+              </div>
+              <div id="ps5-slot-3" class="ps5-slot-card p4">
+                <div class="ps5-slot-badge">P4</div>
+                <div class="ps5-slot-info">
+                  <strong class="ps5-slot-name">Waiting...</strong>
+                  <span class="ps5-slot-meta">Optional</span>
+                </div>
+                <button class="ps5-kick-btn hidden" data-kick="3" type="button" title="Disconnect P4">×</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-actions row ps5-host-actions">
+          <button id="btn-ps5-host-garage" class="btn-secondary" type="button">GARAGE / SETUP</button>
+          <button id="btn-ps5-host-start" class="btn-primary ps5-btn-blue" type="button">START RACE</button>
+          <button id="btn-ps5-host-stop" class="btn-ghost" type="button">STOP HOST</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN PS5 DUALSENSE PHONE CONTROLLER -->
+  <div id="ps5-controller-screen" class="ps5-controller-screen hidden">
+    <!-- Join View -->
+    <div id="ps5-join-view" class="ps5-join-view">
+      <div class="ps5-join-card">
+        <div class="ps5-join-lightbar"></div>
+        <div class="brand-kicker ps5-kicker">TURBO RIVALS · WIRELESS PAD</div>
+        <h2 class="modal-title">PS5 CONTROLLER</h2>
+        <div class="ps5-field">
+          <label for="ps5-code-input">ROOM CODE</label>
+          <input id="ps5-code-input" class="ps5-code-input" type="text" maxlength="6" placeholder="4829" autocomplete="off" inputmode="text" />
+        </div>
+        <div class="ps5-field">
+          <label for="ps5-ctrl-name">DRIVER NAME</label>
+          <input id="ps5-ctrl-name" class="ps5-text-input" type="text" maxlength="14" value="DRIVER" autocomplete="off" />
+        </div>
+        <div class="ps5-field">
+          <label>PLAYER SLOT</label>
+          <div id="ps5-pref-slot-btns" class="seg-btns compact-seg">
+            <button data-slot="auto" class="active" type="button">AUTO</button>
+            <button data-slot="0" type="button">P1</button>
+            <button data-slot="1" type="button">P2</button>
+            <button data-slot="2" type="button">P3</button>
+            <button data-slot="3" type="button">P4</button>
+          </div>
+        </div>
+        <div id="ps5-join-status" class="ps5-join-status">Enter the 4-digit Room Code shown on Host screen.</div>
+        <div class="modal-actions">
+          <button id="btn-ps5-connect" class="btn-primary ps5-btn-blue" type="button">CONNECT CONTROLLER</button>
+          <button id="btn-ps5-join-back" class="btn-ghost" type="button">BACK TO GAME</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live DualSense Pad View -->
+    <div id="ps5-pad-view" class="ps5-pad-view hidden slot-p1">
+      <div id="ps5-lightbar" class="ps5-lightbar"></div>
+
+      <header class="ps5-pad-topbar">
+        <div class="ps5-pad-leftmeta">
+          <button id="ps5-pad-slot" class="ps5-slot-pill p1" type="button" title="Tap to swap P1/P2">P1</button>
+          <span id="ps5-pad-link" class="ps5-link-badge">---- · RELAY</span>
+        </div>
+        <div id="ps5-pad-steer-btns" class="seg-btns ps5-steer-seg">
+          <button data-steer="pad" class="active" type="button">PAD</button>
+          <button data-steer="wheel" type="button">WHEEL</button>
+          <button data-steer="tilt" type="button">TILT</button>
+        </div>
+        <div class="ps5-pad-rightmeta">
+          <button id="btn-ps5-autogas" class="ps5-mini-btn" type="button">GAS: MANUAL</button>
+          <button id="btn-ps5-pad-fs" class="ps5-mini-btn" type="button" title="Fullscreen">FULL</button>
+          <button id="btn-ps5-pad-exit" class="ps5-mini-btn danger" type="button">EXIT</button>
+        </div>
+      </header>
+
+      <div class="ps5-pad-body">
+        <!-- Left Hand Steering Area -->
+        <div class="ps5-hand-left">
+          <div id="ps5-steer-pad" class="ps5-steer-pad">
+            <button id="ps5-btn-left" class="ps5-dpad-btn" type="button" aria-label="Steer Left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <button id="ps5-btn-right" class="ps5-dpad-btn" type="button" aria-label="Steer Right">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+          <div id="ps5-steer-wheel" class="ps5-steer-wheel hidden" aria-label="Analog Steering">
+            <div class="ps5-wheel-track">
+              <div class="ps5-wheel-center"></div>
+              <div id="ps5-wheel-thumb" class="ps5-wheel-thumb"></div>
+            </div>
+            <div class="ps5-wheel-hint">SLIDE TO STEER</div>
+          </div>
+          <div id="ps5-steer-tilt" class="ps5-steer-tilt hidden" aria-label="Tilt Steering">
+            <div id="ps5-tilt-icon" class="ps5-tilt-ring">
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3">
+                <circle cx="24" cy="24" r="18"/>
+                <circle cx="24" cy="24" r="5"/>
+                <path d="M6 24h13M29 24h13M24 29v13"/>
+              </svg>
+            </div>
+            <div class="ps5-wheel-hint">TILT PHONE TO STEER</div>
+          </div>
+        </div>
+
+        <!-- Center DualSense Touchpad (Live Telemetry & Couch Controls) -->
+        <div class="ps5-touchpad">
+          <div id="ps5-tp-menu" class="ps5-tp-panel">
+            <div class="ps5-tp-kicker">CONSOLE LOBBY</div>
+            <div class="ps5-tp-row">
+              <button id="ps5-tp-car-prev" class="ps5-tp-arrow" type="button">‹</button>
+              <span id="ps5-tp-car" class="ps5-tp-val">PORSCHE 911</span>
+              <button id="ps5-tp-car-next" class="ps5-tp-arrow" type="button">›</button>
+            </div>
+            <div class="ps5-tp-row">
+              <button id="ps5-tp-track-prev" class="ps5-tp-arrow" type="button">‹</button>
+              <span id="ps5-tp-track" class="ps5-tp-val">COASTAL</span>
+              <button id="ps5-tp-track-next" class="ps5-tp-arrow" type="button">›</button>
+            </div>
+            <button id="ps5-tp-mode-toggle" class="ps5-tp-chip" type="button">MODE: <span id="ps5-tp-mode">2P SPLIT</span></button>
+            <button id="ps5-tp-start" class="ps5-tp-start-btn" type="button">START RACE</button>
+          </div>
+
+          <div id="ps5-tp-race" class="ps5-tp-panel hidden">
+            <div id="ps5-tp-leds" class="ps5-tp-leds">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <div class="ps5-tp-telemetry">
+              <div class="ps5-tp-spd-box">
+                <span id="ps5-tp-speed" class="ps5-tp-speed">0</span>
+                <span id="ps5-tp-unit" class="ps5-tp-unit">KM/H</span>
+              </div>
+              <div class="ps5-tp-gear-box">
+                <span id="ps5-tp-gear" class="ps5-tp-gear">1</span>
+                <span id="ps5-tp-pos" class="ps5-tp-meta">1ST</span>
+                <span id="ps5-tp-lap" class="ps5-tp-meta">1/3</span>
+              </div>
+            </div>
+            <div class="ps5-tp-bars">
+              <div class="pod-bar-row"><span class="bar-lbl turbo">TURBO</span><div class="bar-track"><div id="ps5-tp-turbo" class="turbo-fill"></div></div></div>
+              <div class="pod-bar-row"><span class="bar-lbl hp">HP</span><div class="bar-track"><div id="ps5-tp-hp" class="hp-fill"></div></div></div>
+            </div>
+          </div>
+
+          <div id="ps5-tp-pause" class="ps5-tp-panel hidden">
+            <div class="ps5-tp-kicker">PAUSED</div>
+            <button id="ps5-tp-resume" class="ps5-tp-start-btn" type="button">RESUME</button>
+            <div class="ps5-tp-dual">
+              <button id="ps5-tp-restart" class="ps5-tp-chip" type="button">RESTART</button>
+              <button id="ps5-tp-pause-menu" class="ps5-tp-chip" type="button">SHOWROOM</button>
+            </div>
+          </div>
+
+          <div id="ps5-tp-finish" class="ps5-tp-panel hidden">
+            <div class="ps5-tp-kicker">RACE FINISHED</div>
+            <button id="ps5-tp-race-again" class="ps5-tp-start-btn" type="button">RACE AGAIN</button>
+            <button id="ps5-tp-finish-menu" class="ps5-tp-chip" type="button">SHOWROOM</button>
+          </div>
+
+          <div class="ps5-tp-footer">
+            <button id="ps5-tp-rear" class="ps5-tp-util" type="button">L1 REAR</button>
+            <button id="ps5-tp-cam" class="ps5-tp-util" type="button">CAM</button>
+            <button id="ps5-tp-options" class="ps5-tp-util" type="button">OPTIONS</button>
+          </div>
+        </div>
+
+        <!-- Right Hand Triggers & Face Buttons -->
+        <div class="ps5-hand-right">
+          <div class="ps5-actions-row">
+            <button id="ps5-btn-shift-down" class="ps5-face-btn shift hidden" type="button">-</button>
+            <button id="ps5-btn-shift-up" class="ps5-face-btn shift hidden" type="button">+</button>
+            <button id="ps5-btn-turbo" class="ps5-face-btn turbo" type="button">
+              <span class="ps5-sym">△</span><span>TURBO</span>
+            </button>
+            <button id="ps5-btn-drift" class="ps5-face-btn drift" type="button">
+              <span class="ps5-sym">✕</span><span>DRIFT</span>
+            </button>
+          </div>
+          <div class="ps5-pedals-row">
+            <button id="ps5-btn-brake" class="ps5-pedal-btn brake" type="button">
+              <span class="ps5-trigger-tag">L2</span>
+              <span class="pedal-ribs"></span>
+              <span class="pedal-lbl">BRAKE</span>
+            </button>
+            <button id="ps5-btn-gas" class="ps5-pedal-btn gas" type="button">
+              <span class="ps5-trigger-tag">R2</span>
+              <span class="pedal-ribs"></span>
+              <span class="pedal-lbl">GAS</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- PAUSE MENU -->
@@ -513,12 +1077,53 @@
         </div>
 
         <div class="opt-group row-inline">
-          <span class="opt-label">ENGINE &amp; FX AUDIO</span>
+          <span class="opt-label">UNITS</span>
+          <div class="seg-btns" id="pause-units-btns">
+            <button data-units="kmh" class="active">KM/H</button>
+            <button data-units="mph">MPH</button>
+          </div>
+        </div>
+        <div class="opt-group row-inline">
+          <span class="opt-label">TRANSMISSION</span>
+          <div class="seg-btns" id="pause-gear-btns">
+            <button data-gear="auto" class="active">Auto</button>
+            <button data-gear="manual">Manual</button>
+          </div>
+        </div>
+        <div class="opt-group row-inline">
+          <span class="opt-label">STEER SENS</span>
+          <input id="steer-sens-slider" type="range" min="50" max="160" value="100" aria-label="Steering Sensitivity" class="sr-slider" />
+        </div>
+        <div class="opt-group row-inline">
+          <span class="opt-label">CAM SENS</span>
+          <input id="cam-sens-slider" type="range" min="30" max="150" value="100" aria-label="Camera Sensitivity" class="sr-slider" />
+        </div>
+
+        <div class="pause-divider"></div>
+
+        <div class="opt-group row-inline">
+          <span class="opt-label">MASTER AUDIO</span>
           <button id="btn-audio-toggle" class="btn-chip active">ON</button>
         </div>
         <div class="opt-group row-inline">
-          <span class="opt-label">VOLUME</span>
+          <span class="opt-label">MASTER VOL</span>
           <input id="volume-slider" type="range" min="0" max="100" value="68" aria-label="Master Volume" class="sr-slider" />
+        </div>
+        <div class="opt-group row-inline">
+          <span class="opt-label">ENGINE VOL</span>
+          <input id="vol-engine-slider" type="range" min="0" max="100" value="78" aria-label="Engine Volume" class="sr-slider" />
+        </div>
+        <div class="opt-group row-inline">
+          <span class="opt-label">SFX VOL</span>
+          <input id="vol-sfx-slider" type="range" min="0" max="100" value="75" aria-label="SFX Volume" class="sr-slider" />
+        </div>
+        <div class="opt-group row-inline">
+          <span class="opt-label">ENV / RAIN</span>
+          <input id="vol-env-slider" type="range" min="0" max="100" value="65" aria-label="Environment Volume" class="sr-slider" />
+        </div>
+        <div class="opt-group row-inline">
+          <span class="opt-label">MUSIC VOL</span>
+          <input id="vol-music-slider" type="range" min="0" max="100" value="38" aria-label="Music Volume" class="sr-slider" />
         </div>
 
         <div class="pause-divider"></div>
@@ -536,6 +1141,7 @@
           <div class="seg-btns" id="pause-steer-btns">
             <button data-steer="buttons" class="active">Buttons</button>
             <button data-steer="slider">Slider</button>
+            <button data-steer="tilt">Tilt</button>
           </div>
         </div>
         <div class="opt-group row-inline">
@@ -546,7 +1152,10 @@
 
       <div class="modal-actions">
         <button id="btn-resume" class="btn-primary">RESUME</button>
-        <button id="btn-restart" class="btn-secondary">RESTART RACE</button>
+        <div class="modal-actions row">
+          <button id="btn-restart" class="btn-secondary">RESTART</button>
+          <button id="btn-reset-settings" class="btn-secondary">RESET</button>
+        </div>
         <button id="btn-menu" class="btn-ghost">SHOWROOM MENU</button>
       </div>
     </div>
@@ -578,6 +1187,8 @@
         </div>
       </div>
 
+      <div id="winner-reward-box" class="winner-reward-box"></div>
+
       <div class="modal-actions row">
         <button id="btn-play-again" class="btn-primary">RACE AGAIN</button>
         <button id="btn-winner-menu" class="btn-secondary">SHOWROOM</button>
@@ -585,6 +1196,39 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=26"></script>
+  <!-- PLAYER PROFILE, STATS & ACHIEVEMENTS MODAL -->
+  <div id="profile-screen" class="overlay-screen hidden">
+    <div class="modal-card profile-modal">
+      <div class="brand-kicker">CAREER RECORD</div>
+      <h2 class="modal-title">DRIVER PROFILE</h2>
+      <div id="profile-stats-grid" class="profile-stats-grid"></div>
+      <div class="sr-sec-head" style="margin:12px 0 6px;"><span>DAILY CHALLENGES</span><strong id="daily-count-label">0 / 3</strong></div>
+      <div id="daily-challenges-list" class="daily-challenges-list"></div>
+      <div class="sr-sec-head" style="margin:12px 0 6px;"><span>ACHIEVEMENTS</span><strong id="ach-count-label">0 / 8</strong></div>
+      <div id="achievements-list" class="achievements-list"></div>
+      <div class="modal-actions" style="margin-top:14px;">
+        <button id="btn-close-profile" class="btn-primary">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDE-BY-SIDE CAR COMPARE MODAL -->
+  <div id="compare-screen" class="overlay-screen hidden">
+    <div class="modal-card compare-modal">
+      <div class="brand-kicker">HEAD-TO-HEAD SPECS</div>
+      <h2 class="modal-title">COMPARE CARS</h2>
+      <div class="compare-select-row">
+        <select id="compare-select-a" class="compare-select" aria-label="Car A"></select>
+        <span class="compare-vs">VS</span>
+        <select id="compare-select-b" class="compare-select" aria-label="Car B"></select>
+      </div>
+      <div id="compare-grid" class="compare-grid"></div>
+      <div class="modal-actions" style="margin-top:14px;">
+        <button id="btn-close-compare" class="btn-primary">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/boot.js?v=30"></script>
 </body>
 </html>

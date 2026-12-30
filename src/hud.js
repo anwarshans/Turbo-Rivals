@@ -16,14 +16,68 @@ export class HudManager {
     this.players = [
       this._bindPlayer(0),
       this._bindPlayer(1),
+      this._bindPlayer(2),
+      this._bindPlayer(3),
     ];
     this.minimapCanvas = document.getElementById('minimap-canvas');
     this.minimapCtx = this.minimapCanvas ? this.minimapCanvas.getContext('2d') : null;
     this.fpsEl = document.getElementById('fps-badge');
     this.countdownWrap = document.getElementById('countdown-wrap');
     this.countdownEl = document.getElementById('countdown-banner');
+    this.modeBannerEl = document.getElementById('mode-banner');
+    this.modeMainEl = document.getElementById('mode-banner-main');
+    this.modeSubEl = document.getElementById('mode-banner-sub');
+    this.toastEl = document.getElementById('ach-toast');
+    this.toastTitleEl = document.getElementById('ach-toast-title');
+    this.toastSubEl = document.getElementById('ach-toast-sub');
+    this.styleFeedEl = document.getElementById('style-feed');
+    this.distEl = document.getElementById('hud-distance');
     this.gantryPods = Array.from(document.querySelectorAll('#start-gantry-lights .g-pod'));
+    this.units = 'kmh';
     this._precomputeMinimap();
+  }
+
+  setUnits(u) {
+    this.units = u === 'mph' ? 'mph' : 'kmh';
+  }
+
+  setModeBanner(main, sub = '') {
+    if (!this.modeBannerEl) return;
+    if (!main) {
+      this.modeBannerEl.classList.add('hidden');
+      return;
+    }
+    this.modeBannerEl.classList.remove('hidden');
+    if (this.modeMainEl) this.modeMainEl.textContent = main;
+    if (this.modeSubEl) this.modeSubEl.textContent = sub;
+  }
+
+  showToast(title, sub = '') {
+    if (!this.toastEl) return;
+    if (this.toastTitleEl) this.toastTitleEl.textContent = title;
+    if (this.toastSubEl) this.toastSubEl.textContent = sub;
+    this.toastEl.classList.add('show');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => {
+      this.toastEl?.classList.remove('show');
+    }, 3400);
+  }
+
+  pushStyleEvent(label, bonusText = '') {
+    if (!this.styleFeedEl) return;
+    const item = document.createElement('div');
+    item.className = 'style-callout';
+    item.innerHTML = `<strong>${label}</strong>${bonusText ? ` <span>${bonusText}</span>` : ''}`;
+    this.styleFeedEl.prepend(item);
+    // Keep feed compact (max 3 live callouts)
+    while (this.styleFeedEl.children.length > 3) {
+      this.styleFeedEl.lastElementChild?.remove();
+    }
+    requestAnimationFrame(() => item.classList.add('show'));
+    setTimeout(() => {
+      item.classList.remove('show');
+      setTimeout(() => item.remove(), 260);
+    }, 2100);
   }
 
   _bindPlayer(i) {
@@ -36,6 +90,7 @@ export class HudManager {
       timer: document.getElementById(`${p}-timer`),
       best: document.getElementById(`${p}-best`),
       speed: document.getElementById(`${p}-speed`),
+      speedUnit: document.getElementById(`${p}-speed-unit`),
       gear: document.getElementById(`${p}-gear`),
       rpmArc: document.getElementById(`${p}-rpm-arc`),
       shiftLeds: ledContainer ? Array.from(ledContainer.querySelectorAll('span')) : [],
@@ -98,8 +153,16 @@ export class HudManager {
       const avgSpd = Math.max(24, (Math.abs(leader.speed) + Math.abs(car.speed)) * 0.5);
       const estGapSec = Math.min(99.9, metersGap / avgSpd);
 
-      const kmh = Math.round(Math.abs(car.speed) * 3.6);
-      h.speed.textContent = kmh;
+      const kmh = Math.abs(car.speed) * 3.6;
+      const dispSpeed = this.units === 'mph' ? Math.round(kmh * 0.621371) : Math.round(kmh);
+      h.speed.textContent = dispSpeed;
+      if (h.speedUnit) h.speedUnit.textContent = this.units === 'mph' ? 'MPH' : 'KM/H';
+      if (i === 0 && this.distEl) {
+        const dKm = (car.distanceMeters || 0) / 1000;
+        this.distEl.textContent = this.units === 'mph'
+          ? `${(dKm * 0.621371).toFixed(2)} MI`
+          : `${dKm.toFixed(2)} KM`;
+      }
       h.gear.textContent = car.gear;
       h.pos.textContent = ordinals[car.place - 1] || `${car.place}TH`;
       h.pos.classList.toggle('first', car.place === 1);
@@ -154,8 +217,13 @@ export class HudManager {
 
       if (car.turboActive) {
         h.drift.classList.add('active');
+        h.drift.classList.remove('slipstream');
         h.drift.textContent = 'TURBO';
+      } else if ((car.slipstream || 0) > 0.25) {
+        h.drift.classList.add('active', 'slipstream');
+        h.drift.textContent = 'SLIPSTREAM';
       } else {
+        h.drift.classList.remove('slipstream');
         h.drift.classList.toggle('active', car.isDrifting || car.inputHandbrake);
         h.drift.textContent = car.inputHandbrake ? 'HANDBRAKE' : 'DRIFT';
       }
@@ -221,10 +289,11 @@ export class HudManager {
     ctx.fillStyle = '#e8b85a';
     ctx.fillRect(s0.x - 4, s0.y - 2, 8, 4);
 
+    const playerColors = ['#e63946', '#2ea8ff', '#22c55e', '#f59e0b'];
     for (let i = cars.length - 1; i >= 0; i--) {
       const c = cars[i];
       const pt = this._mapPt(c.x, c.z);
-      const isHuman = i < 2 && c.isHuman !== false;
+      const isHuman = i < 4 && c.isHuman !== false;
       ctx.save();
       ctx.translate(pt.x, pt.y);
       ctx.rotate(-c.yaw);
@@ -233,7 +302,7 @@ export class HudManager {
       ctx.lineTo(isHuman ? 4.4 : 3.2, isHuman ? -4.5 : -3.2);
       ctx.lineTo(- (isHuman ? 4.4 : 3.2), isHuman ? -4.5 : -3.2);
       ctx.closePath();
-      ctx.fillStyle = i === 0 ? '#e63946' : (isHuman ? '#2ea8ff' : '#ffd23f');
+      ctx.fillStyle = isHuman ? (playerColors[i] || '#ffffff') : '#ffd23f';
       ctx.fill();
       ctx.lineWidth = 1.2;
       ctx.strokeStyle = '#ffffff';

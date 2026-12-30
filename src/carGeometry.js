@@ -393,17 +393,31 @@ export function createRealisticWheel({ style, radius, width, side, materials, re
       bolt.position.set(side * (hw * 0.66), Math.cos(ba) * rimR * 0.87, Math.sin(ba) * rimR * 0.87);
       spokeGroup.add(bolt);
     }
-  } else if (style === 'aventador') {
-    // Forged Dianthus 10-Y-spoke sharp angular supercar wheel
-    const yArmGeo = new THREE.BoxGeometry(0.044, rimR * 0.92, 0.026);
+  } else if (style === 'huracan') {
+    // Lamborghini Huracán Giano 10-spoke twin-blade forged angular wheel
+    const bladeGeo = new THREE.BoxGeometry(0.044, rimR * 0.92, 0.024);
     for (let i = 0; i < 5; i++) {
       const baseAng = (i / 5) * Math.PI * 2;
-      for (const fork of [-0.17, 0.17]) {
-        const ang = baseAng + fork * 0.55;
-        const spoke = new THREE.Mesh(yArmGeo, rimMat);
+      for (const fork of [-0.15, 0.15]) {
+        const ang = baseAng + fork * 0.62;
+        const spoke = new THREE.Mesh(bladeGeo, rimMat);
         spoke.position.set(spokeX, Math.cos(ang) * rimR * 0.45, Math.sin(ang) * rimR * 0.45);
-        spoke.rotation.x = baseAng + fork * 1.45;
-        spoke.rotation.z = side * -0.18;
+        spoke.rotation.x = baseAng + fork * 1.25;
+        spoke.rotation.z = side * -0.20;
+        spokeGroup.add(spoke);
+      }
+    }
+  } else if (style === 'bmw_m5') {
+    // BMW M5 CS F90 Y-spoke forged bronze/gold motorsport wheel (7 twin Y-spokes = 14 blades)
+    const spGeo = new THREE.BoxGeometry(0.042, rimR * 0.92, 0.021);
+    for (let i = 0; i < 7; i++) {
+      const baseAng = (i / 7) * Math.PI * 2;
+      for (const off of [-0.11, 0.11]) {
+        const ang = baseAng + off * 0.65;
+        const spoke = new THREE.Mesh(spGeo, rimMat);
+        spoke.position.set(spokeX, Math.cos(ang) * rimR * 0.45, Math.sin(ang) * rimR * 0.45);
+        spoke.rotation.x = baseAng + off * 1.35;
+        spoke.rotation.z = side * -0.14;
         spokeGroup.add(spoke);
       }
     }
@@ -441,9 +455,9 @@ export function createRealisticWheel({ style, radius, width, side, materials, re
   hub.position.x = side * (hw * 0.48);
   spinPivot.add(hub);
 
-  const nutGeo = new THREE.CylinderGeometry(rimR * 0.11, rimR * 0.12, 0.08, style === 'f40' || style === 'aventador' ? 6 : 16);
+  const nutGeo = new THREE.CylinderGeometry(rimR * 0.11, rimR * 0.12, 0.08, style === 'f40' || style === 'huracan' ? 6 : 16);
   nutGeo.rotateZ(Math.PI / 2);
-  const nutMat = style === 'f40' || style === 'aventador' ? accentMat : lipMat;
+  const nutMat = style === 'f40' || style === 'huracan' ? accentMat : lipMat;
   const nut = new THREE.Mesh(nutGeo, nutMat);
   nut.position.x = side * (hw * 0.59);
   spinPivot.add(nut);
