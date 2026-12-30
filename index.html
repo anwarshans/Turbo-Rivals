@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=32" />
+  <link rel="stylesheet" href="./styles.css?v=36" />
   <script type="importmap">
     {
       "imports": {
@@ -784,7 +784,7 @@
 
       <!-- View 1: Choose Role (Any device can be Host OR Controller) -->
       <div id="ps5-role-view" class="ps5-role-view">
-        <p class="ps5-sub">Turn a laptop, TV, or spare phone into the hosting game screen and drive wirelessly with your phones as PS5 DualSense controllers.</p>
+        <p class="ps5-sub">Turn a laptop, TV, or spare phone into the hosting game screen and drive wirelessly using phones or another laptop keyboard as PS5 controllers.</p>
         <div class="ps5-role-grid">
           <button id="btn-ps5-choose-host" class="ps5-role-card host" type="button">
             <span id="ps5-rec-host" class="ps5-rec-tag">RECOMMENDED</span>
@@ -795,8 +795,8 @@
           <button id="btn-ps5-choose-controller" class="ps5-role-card ctrl" type="button">
             <span id="ps5-rec-ctrl" class="ps5-rec-tag hidden">RECOMMENDED</span>
             <svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.5 6.5h21a5 5 0 0 1 4.9 4l1.3 6.8a3.2 3.2 0 0 1-5.6 2.7l-3.4-3.7H10.3l-3.4 3.7a3.2 3.2 0 0 1-5.6-2.7l1.3-6.8a5 5 0 0 1 4.9-4z"/><path d="M9.5 10.5v4M7.5 12.5h4M25.5 11h.01M27.5 13h.01M23.5 13h.01M25.5 15h.01"/></svg>
-            <strong>PHONE CONTROLLER</strong>
-            <span>Turn this phone into a wireless PS5 DualSense controller</span>
+            <strong>PHONE / LAPTOP CONTROLLER</strong>
+            <span>Turn this phone or laptop keyboard into a wireless PS5 controller</span>
           </button>
         </div>
       </div>
@@ -887,9 +887,15 @@
       </div>
       <div id="so-track-pill" class="so-track-pill">HYPER STRAIGHT</div>
       <div class="so-top-actions">
+        <div id="so-angle-btns" class="seg-btns compact-seg so-angle-seg">
+          <button data-so-angle="front" class="active" type="button">FRONT</button>
+          <button data-so-angle="rear" type="button">🔥 REAR</button>
+          <button data-so-angle="wide" type="button">WIDE</button>
+        </div>
         <button id="btn-so-neon" class="sr-tool-btn" type="button">NEON MOOD</button>
         <button id="btn-so-lights-all" class="sr-tool-btn" type="button">LIGHTS ALL</button>
         <button id="btn-so-rev-all" class="sr-tool-btn sr-rev-btn" type="button">🔥 REV ALL</button>
+        <button id="btn-so-qr" class="sr-tool-btn" type="button">QR CODE</button>
         <button id="btn-so-start" class="btn-primary ps5-btn-blue so-start-btn" type="button">START RACE</button>
         <button id="btn-so-back" class="sr-tool-btn" type="button">BACK</button>
       </div>
@@ -945,6 +951,7 @@
           <button data-steer="pad" class="active" type="button">PAD</button>
           <button data-steer="wheel" type="button">WHEEL</button>
           <button data-steer="tilt" type="button">TILT</button>
+          <button data-steer="kb" type="button" title="Laptop Keyboard Controls">KEYS</button>
         </div>
         <div class="ps5-pad-rightmeta">
           <button id="btn-ps5-autogas" class="ps5-mini-btn" type="button">GAS: MANUAL</button>
@@ -980,6 +987,24 @@
               </svg>
             </div>
             <div class="ps5-wheel-hint">TILT PHONE TO STEER</div>
+          </div>
+          <div id="ps5-steer-kb" class="ps5-steer-kb hidden" aria-label="Laptop Keyboard Controls">
+            <div class="kb-head">⌨️ LAPTOP KEYBOARD</div>
+            <div class="kb-grid">
+              <div class="kb-item" data-kb-key="gas"><span class="kb-cap">W / ↑</span><span>GAS</span></div>
+              <div class="kb-item" data-kb-key="brake"><span class="kb-cap">S / ↓</span><span>BRAKE</span></div>
+              <div class="kb-item" data-kb-key="left"><span class="kb-cap">A / ←</span><span>LEFT</span></div>
+              <div class="kb-item" data-kb-key="right"><span class="kb-cap">D / →</span><span>RIGHT</span></div>
+              <div class="kb-item" data-kb-key="drift"><span class="kb-cap">SPACE</span><span>DRIFT</span></div>
+              <div class="kb-item" data-kb-key="turbo"><span class="kb-cap">SHIFT / E</span><span>TURBO</span></div>
+              <div class="kb-item" data-kb-key="rev"><span class="kb-cap">F</span><span>🔥 REV</span></div>
+              <div class="kb-item" data-kb-key="lights"><span class="kb-cap">L</span><span>💡 LIGHTS</span></div>
+              <div class="kb-item" data-kb-key="neon"><span class="kb-cap">N</span><span>⚡ NEON</span></div>
+              <div class="kb-item" data-kb-key="paint"><span class="kb-cap">G</span><span>🎨 PAINT</span></div>
+              <div class="kb-item" data-kb-key="cam"><span class="kb-cap">C / V</span><span>CAM / REAR</span></div>
+              <div class="kb-item" data-kb-key="ready"><span class="kb-cap">ENTER</span><span>READY ✓</span></div>
+            </div>
+            <div class="kb-sub">Q / X SHIFT · [ / ] TRACK · ESC PAUSE</div>
           </div>
         </div>
 
@@ -1085,6 +1110,7 @@
           </div>
         </div>
       </div>
+      <div id="ps5-kb-bar" class="ps5-kb-bar">⌨️ LAPTOP KEYS: <b>WASD / ARROWS</b> Drive · <b>SPACE</b> Drift · <b>SHIFT/E</b> Turbo · <b>C/V</b> Cam/Rear · <b>F</b> Rev · <b>L</b> Lights · <b>N</b> Neon · <b>G</b> Paint · <b>ENTER</b> Ready</div>
     </div>
   </div>
 
@@ -1272,6 +1298,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/boot.js?v=32"></script>
+  <script type="module" src="./src/boot.js?v=36"></script>
 </body>
 </html>

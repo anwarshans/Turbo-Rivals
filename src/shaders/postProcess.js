@@ -86,6 +86,8 @@ export class SplitScreenPostProcess {
         uCameraNear: { value: 0.35 },
         uCameraFar: { value: 1400.0 },
         uTurboIntensity: { value: 0.0 },
+        uSharpenStrength: { value: 0.22 },
+        uBloomRadius: { value: 0.0042 },
       },
       depthTest: false,
       depthWrite: false,
@@ -117,6 +119,8 @@ export class SplitScreenPostProcess {
         uniform float uCameraNear;
         uniform float uCameraFar;
         uniform float uTurboIntensity;
+        uniform float uSharpenStrength;
+        uniform float uBloomRadius;
         varying vec2 vUv;
 
         float linearizeDepth(float d) {
@@ -218,7 +222,7 @@ export class SplitScreenPostProcess {
             }
           }
 
-          // 3. SUBTLE MICRO-SHARPEN (keeps split-screen tarmac, apexes & cars razor crisp)
+          // 3. CLAMPED CONTRAST-ADAPTIVE MICRO-SHARPEN (keeps split-screen & quad tarmac, apexes & cars razor crisp)
           vec2 px = 1.0 / max(vec2(1.0), uResolution);
           vec3 blurN = (
             texture2D(uColor, uv + vec2(px.x, 0.0)).rgb +
@@ -226,7 +230,8 @@ export class SplitScreenPostProcess {
             texture2D(uColor, uv + vec2(0.0, px.y)).rgb +
             texture2D(uColor, uv + vec2(0.0, -px.y)).rgb
           ) * 0.25;
-          col = max(vec3(0.0), col + (col - blurN) * 0.18);
+          vec3 detail = clamp(col - blurN, vec3(-0.14), vec3(0.14));
+          col = max(vec3(0.0), col + detail * uSharpenStrength);
 
           // 4. GOD RAYS (depth-occluded crepuscular sun shafts)
           if (uGodRaysEnabled > 0.5 && uSunVisibility > 0.01 && uGodRaySamples >= 4.0) {
@@ -257,10 +262,10 @@ export class SplitScreenPostProcess {
           // 4.5. Fast 4-tap optical HDR bloom (halves GPU texture reads with same soft glow!)
           vec3 bloom = vec3(0.0);
           vec2 bOffsets[4];
-          bOffsets[0] = vec2(0.0042, 0.0042);
-          bOffsets[1] = vec2(-0.0042, 0.0042);
-          bOffsets[2] = vec2(0.0042, -0.0042);
-          bOffsets[3] = vec2(-0.0042, -0.0042);
+          bOffsets[0] = vec2(uBloomRadius, uBloomRadius);
+          bOffsets[1] = vec2(-uBloomRadius, uBloomRadius);
+          bOffsets[2] = vec2(uBloomRadius, -uBloomRadius);
+          bOffsets[3] = vec2(-uBloomRadius, -uBloomRadius);
           for (int k = 0; k < 4; k++) {
             vec3 s = texture2D(uColor, clamp(uv + bOffsets[k], vec2(0.001), vec2(0.999))).rgb;
             float l1 = dot(s, vec3(0.2126, 0.7152, 0.0722));
@@ -366,6 +371,8 @@ export class SplitScreenPostProcess {
     time,
     cameraSpeedNorm,
     turboIntensity = 0.0,
+    sharpenStrength = 0.22,
+    bloomRadius = 0.0042,
   }) {
     const renderer = this.renderer;
     const set = this._getViewport(vpIndex);
@@ -489,7 +496,10 @@ export class SplitScreenPostProcess {
     u.uColor.value = set.colorRT.texture;
     u.uDepth.value = set.colorRT.depthTexture;
     u.uVelocity.value = set.velocityRT.texture;
-    u.uResolution.value.set(screenRect.w, screenRect.h);
+    // Use actual colorRT texel dimensions so micro-sharpen samples exact 1-texel offsets!
+    u.uResolution.value.set(set.width, set.height);
+    u.uSharpenStrength.value = sharpenStrength;
+    u.uBloomRadius.value = bloomRadius;
     u.uTime.value = time;
     u.uSunUV.value.set(sunUVx, sunUVy);
     u.uSunVisibility.value = sunVis;

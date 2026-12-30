@@ -2,8 +2,8 @@
  * Full-Screen PlayStation 5 DualSense Wireless Controller UI.
  * Supports both ultra-fast standalone boot (?ps5=CODE) and launching from the showroom.
  */
-import { PS5ControllerLink, normalizeRoomCode } from './ps5Network.js?v=32';
-import { renderCarPreviewSvg } from './carPreviewSvg.js?v=32';
+import { PS5ControllerLink, normalizeRoomCode } from './ps5Network.js?v=36';
+import { renderCarPreviewSvg } from './carPreviewSvg.js?v=36';
 
 const NAME_STORAGE_KEY = 'vale_ps5_ctrl_name_v1';
 const STEER_STORAGE_KEY = 'vale_ps5_steer_v1';
@@ -23,8 +23,10 @@ export class PS5ControllerUI {
       lookBack: false,
     };
     this.autoGas = false;
-    this.steerMode = 'pad'; // 'pad' | 'wheel' | 'tilt'
+    this.isDesktopDevice = !('ontouchstart' in window) && (navigator.maxTouchPoints || 0) === 0;
+    this.steerMode = this.isDesktopDevice ? 'kb' : 'pad'; // 'pad' | 'wheel' | 'tilt' | 'kb'
     this.tiltEnabled = false;
+    this.keysHeld = new Set();
     this.hostState = { state: 'menu', mode: 'multi', carName: 'PORSCHE 911', trackName: 'COASTAL' };
     this.slot = 0;
     this.wakeLock = null;
@@ -95,6 +97,14 @@ export class PS5ControllerUI {
     this.wheelThumb = document.getElementById('ps5-wheel-thumb');
     this.zoneTilt = document.getElementById('ps5-steer-tilt');
     this.tiltIcon = document.getElementById('ps5-tilt-icon');
+    this.zoneKb = document.getElementById('ps5-steer-kb');
+    this.kbBar = document.getElementById('ps5-kb-bar');
+    this.btnGas = document.getElementById('ps5-btn-gas');
+    this.btnBrake = document.getElementById('ps5-btn-brake');
+    this.btnDrift = document.getElementById('ps5-btn-drift');
+    this.btnTurbo = document.getElementById('ps5-btn-turbo');
+    this.btnRear = document.getElementById('ps5-tp-rear');
+    this.kbItems = Array.from(document.querySelectorAll('#ps5-steer-kb [data-kb-key]'));
 
     this.btnShiftDown = document.getElementById('ps5-btn-shift-down');
     this.btnShiftUp = document.getElementById('ps5-btn-shift-up');
@@ -105,8 +115,10 @@ export class PS5ControllerUI {
       const savedName = localStorage.getItem(NAME_STORAGE_KEY);
       if (savedName && this.nameInput) this.nameInput.value = savedName;
       const savedSteer = localStorage.getItem(STEER_STORAGE_KEY);
-      if (savedSteer === 'pad' || savedSteer === 'wheel' || savedSteer === 'tilt') {
+      if (savedSteer === 'pad' || savedSteer === 'wheel' || savedSteer === 'tilt' || savedSteer === 'kb') {
         this.steerMode = savedSteer;
+      } else if (this.isDesktopDevice) {
+        this.steerMode = 'kb';
       }
     } catch {}
     this._syncSteerModeUI();
@@ -370,6 +382,8 @@ export class PS5ControllerUI {
     });
 
     // Dead-man safety on tab switch / blur + Wake Lock re-acquire
+    window.addEventListener('keydown', (e) => this._onKeyDown(e));
+    window.addEventListener('keyup', (e) => this._onKeyUp(e));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this._zeroInputs();
@@ -435,7 +449,166 @@ export class PS5ControllerUI {
     this.zonePad?.classList.toggle('hidden', this.steerMode !== 'pad');
     this.zoneWheel?.classList.toggle('hidden', this.steerMode !== 'wheel');
     this.zoneTilt?.classList.toggle('hidden', this.steerMode !== 'tilt');
+    this.zoneKb?.classList.toggle('hidden', this.steerMode !== 'kb');
+    this.padView?.classList.toggle('kb-mode', this.steerMode === 'kb');
     this.tiltEnabled = this.steerMode === 'tilt';
+  }
+
+  _isKbControllerActive() {
+    if (!this.padView || this.padView.classList.contains('hidden') || !this.link.active) return false;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return false;
+    return true;
+  }
+
+  _pulseKbBadge(keyName, ms = 180) {
+    const el = this.kbItems.find((n) => n.dataset.kbKey === keyName);
+    if (!el) return;
+    el.classList.add('active');
+    clearTimeout(el._kbT);
+    el._kbT = setTimeout(() => el.classList.remove('active'), ms);
+  }
+
+  _onKeyDown(e) {
+    if (!this._isKbControllerActive()) return;
+    const code = e.code;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      e.preventDefault();
+    }
+
+    const st = this.hostState.state || 'menu';
+    const isLobby = st === 'menu' || st === 'showoff';
+    const isRace = st === 'racing' || st === 'countdown';
+
+    // One-shot actions (ignore key repeat)
+    if (!e.repeat) {
+      if (isLobby) {
+        if (code === 'KeyF') {
+          this.btnSoRev?.click();
+          this._pulseKbBadge('rev', 350);
+          return;
+        }
+        if (code === 'KeyL') {
+          this.link.sendAction('lights');
+          this._pulseKbBadge('lights');
+          return;
+        }
+        if (code === 'KeyN') {
+          this.link.sendAction('neon');
+          this._pulseKbBadge('neon');
+          return;
+        }
+        if (code === 'KeyG') {
+          this.link.sendAction('paint');
+          this._pulseKbBadge('paint');
+          return;
+        }
+        if (code === 'KeyA' || code === 'ArrowLeft') {
+          this.link.sendAction('carPrev');
+          this._pulseKbBadge('left');
+          return;
+        }
+        if (code === 'KeyD' || code === 'ArrowRight') {
+          this.link.sendAction('carNext');
+          this._pulseKbBadge('right');
+          return;
+        }
+        if (code === 'BracketLeft') {
+          this.link.sendAction('trackPrev');
+          return;
+        }
+        if (code === 'BracketRight') {
+          this.link.sendAction('trackNext');
+          return;
+        }
+        if (code === 'KeyC') {
+          this.link.sendAction('cam');
+          this._pulseKbBadge('cam');
+          return;
+        }
+        if (code === 'Enter' || code === 'Space') {
+          this.link.sendAction('ready');
+          this._pulseKbBadge('ready', 260);
+          return;
+        }
+      } else if (st === 'paused') {
+        if (code === 'Enter' || code === 'Escape' || code === 'KeyP') {
+          this.link.sendAction('pause');
+          return;
+        }
+      } else if (st === 'finished') {
+        if (code === 'Enter') {
+          this.link.sendAction('start');
+          return;
+        }
+      } else if (isRace) {
+        if (code === 'KeyC') {
+          this.link.sendAction('cam');
+          this._pulseKbBadge('cam');
+          return;
+        }
+        if (code === 'KeyQ' || code === 'KeyZ') {
+          this.link.sendAction('shiftDown');
+          return;
+        }
+        if (code === 'KeyX' || code === 'KeyR') {
+          this.link.sendAction('shiftUp');
+          return;
+        }
+        if (code === 'Escape' || code === 'KeyP') {
+          this.link.sendAction('pause');
+          return;
+        }
+      }
+    }
+
+    if (isRace) {
+      if (!this.keysHeld.has(code)) {
+        this.keysHeld.add(code);
+        this._syncKeyboardDrivingState();
+      }
+    }
+  }
+
+  _onKeyUp(e) {
+    if (!this.keysHeld.has(e.code)) return;
+    this.keysHeld.delete(e.code);
+    if (this._isKbControllerActive()) {
+      this._syncKeyboardDrivingState();
+    }
+  }
+
+  _syncKeyboardDrivingState() {
+    const h = this.keysHeld;
+    const gas = h.has('KeyW') || h.has('ArrowUp');
+    const brake = h.has('KeyS') || h.has('ArrowDown');
+    const left = h.has('KeyA') || h.has('ArrowLeft');
+    const right = h.has('KeyD') || h.has('ArrowRight');
+    const drift = h.has('Space');
+    const turbo = h.has('ShiftLeft') || h.has('ShiftRight') || h.has('KeyE');
+    const lookBack = h.has('KeyV');
+
+    this.state.throttle = gas ? 1 : 0;
+    this.state.brake = brake ? 1 : 0;
+    this.state.steer = (left ? 1 : 0) + (right ? -1 : 0);
+    this.state.handbrake = drift;
+    this.state.turbo = turbo;
+    this.state.lookBack = lookBack;
+
+    this.btnGas?.classList.toggle('pressed', gas);
+    this.btnBrake?.classList.toggle('pressed', brake);
+    this.btnLeft?.classList.toggle('pressed', left);
+    this.btnRight?.classList.toggle('pressed', right);
+    this.btnDrift?.classList.toggle('pressed', drift);
+    this.btnTurbo?.classList.toggle('pressed', turbo);
+    this.btnRear?.classList.toggle('pressed', lookBack);
+
+    const activeMap = { gas, brake, left, right, drift, turbo, cam: lookBack };
+    for (const el of this.kbItems) {
+      const k = el.dataset.kbKey;
+      if (k in activeMap) el.classList.toggle('active', activeMap[k]);
+    }
+    this._pushInput();
   }
 
   _renderCarPreview() {
@@ -556,6 +729,7 @@ export class PS5ControllerUI {
   }
 
   _zeroInputs() {
+    this.keysHeld.clear();
     this.state.throttle = 0;
     this.state.brake = 0;
     this.state.steer = 0;

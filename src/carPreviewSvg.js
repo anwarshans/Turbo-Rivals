@@ -86,6 +86,72 @@ const CAR_SHAPES = {
     spokes: 7,
     rimDef: '#b89146',
   },
+  chiron: {
+    // Low sweeping Bugatti W16 hypercar silhouette with iconic chrome C-line arc
+    body: 'M 38 98 L 32 78 L 42 62 L 92 56 L 146 46 L 196 47 L 236 62 L 288 70 L 304 82 L 298 98 Z',
+    glass: 'M 108 58 L 146 49 L 190 50 L 222 62 L 154 66 Z',
+    accent: '<path d="M 118 49 Q 158 58 148 92 Q 112 94 102 88" fill="none" stroke="#d4dbe6" stroke-width="3.2" stroke-linecap="round"/>' +
+            '<path d="M 146 54 L 188 56 L 184 89 L 148 90 Z" fill="#101319" opacity="0.65"/>' +
+            '<rect x="34" y="64" width="16" height="5" rx="2" fill="#ef4444" opacity="0.9"/>',
+    seam: 'M 148 56 L 148 94 M 212 63 L 210 94',
+    wheelX: [82, 246],
+    wheelR: 22,
+    ex: [34, 88],
+    hl: [294, 75],
+    tl: [36, 67],
+    spokes: 10,
+    rimDef: '#cbd5e1',
+  },
+  amg_gt: {
+    // Long-hood front-mid AMG GT Black Series coupe with tall dual-plane GT3 wing
+    body: 'M 40 98 L 34 80 L 42 64 L 84 56 L 118 48 L 166 49 L 204 61 L 286 67 L 304 80 L 296 98 Z',
+    glass: 'M 98 60 L 122 51 L 164 52 L 196 62 Z',
+    accent: '<path d="M 42 64 L 44 41 L 56 41 L 60 64 Z" fill="#15181f"/>' +
+            '<rect x="35" y="37" width="28" height="4.8" rx="2" fill="#181c24" stroke="#f97316" stroke-width="0.9"/>' +
+            '<path d="M 218 68 L 238 68 L 232 82 L 214 82 Z" fill="#141820" opacity="0.88"/>' +
+            '<path d="M 42 96 L 296 96" stroke="#181c24" stroke-width="2.4"/>',
+    seam: 'M 136 52 L 136 94 M 196 62 L 194 94',
+    wheelX: [82, 248],
+    wheelR: 22,
+    ex: [36, 91],
+    hl: [296, 73],
+    tl: [38, 70],
+    spokes: 8,
+    rimDef: '#2b303a',
+  },
+  audi_r8: {
+    // Sharp mid-engine Audi R8 V10 Performance wedge with contrasting carbon sideblade
+    body: 'M 44 98 L 36 80 L 44 63 L 94 56 L 134 48 L 182 49 L 220 62 L 288 70 L 302 82 L 296 98 Z',
+    glass: 'M 106 59 L 138 51 L 178 52 L 210 63 Z',
+    accent: '<path d="M 118 59 L 146 58 L 154 90 L 116 90 Z" fill="#14171d" opacity="0.94"/>' +
+            '<path d="M 122 61 L 142 60 L 148 88 L 122 88 Z" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>' +
+            '<rect x="44" y="61" width="16" height="4" rx="1.5" fill="#161a22"/>',
+    seam: 'M 148 56 L 148 94 M 208 63 L 206 94',
+    wheelX: [84, 246],
+    wheelR: 21.5,
+    ex: [38, 90],
+    hl: [294, 76],
+    tl: [40, 70],
+    spokes: 10,
+    rimDef: '#8b95a5',
+  },
+  mclaren_p1: {
+    // Ultra-low teardrop canopy P1 GTR hybrid hypercar with roof snorkel & swan-neck wing
+    body: 'M 40 98 L 34 80 L 42 64 L 96 58 L 136 45 L 184 46 L 222 62 L 284 72 L 302 84 L 296 98 Z',
+    glass: 'M 108 58 L 138 48 L 182 49 L 214 63 Z',
+    accent: '<path d="M 134 45 L 156 41 L 160 46 Z" fill="#14171e"/>' +
+            '<path d="M 44 64 L 46 38 L 58 38 L 64 64 Z" fill="#151820"/>' +
+            '<rect x="37" y="34" width="28" height="4.8" rx="2" fill="var(--p)" stroke="#151820" stroke-width="0.9"/>' +
+            '<path d="M 122 72 Q 162 66 196 76 L 190 88 L 128 88 Z" fill="#101319" opacity="0.9"/>',
+    seam: 'M 142 50 L 140 94 M 206 63 L 204 94',
+    wheelX: [82, 244],
+    wheelR: 21.5,
+    ex: [36, 78],
+    hl: [292, 78],
+    tl: [38, 69],
+    spokes: 5,
+    rimDef: '#2b303a',
+  },
 };
 
 function wheelSvg(cx, cy, r, spokes, rimColor) {

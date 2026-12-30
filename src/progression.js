@@ -1,4 +1,4 @@
-import { DAILY_CHALLENGES } from './config.js?v=32';
+import { DAILY_CHALLENGES } from './config.js?v=36';
 
 const STORAGE_KEY = 'vale_profile_v2';
 
@@ -34,7 +34,7 @@ function defaultProfile() {
   return {
     version: 3,
     credits: 2500,
-    unlockedCars: ['f40', 'huracan', 'porsche911', 'gtr35', 'bmw_m5'],
+    unlockedCars: ['f40', 'huracan', 'porsche911', 'gtr35', 'bmw_m5', 'chiron', 'amg_gt', 'audi_r8', 'mclaren_p1'],
     carCustomizations: {}, // carId -> { paintIdx, finishId, rimColorId, spoilerId, caliperColorId, underglowId, tuning: {} }
     settings: { ...DEFAULT_SETTINGS },
     stats: {

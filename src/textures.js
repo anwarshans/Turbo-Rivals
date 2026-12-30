@@ -26,8 +26,32 @@ function configureTex(tex, repeatX = 1, repeatY = 1, isColor = true, aniso = 8, 
   return tex;
 }
 
-function loadTex(loader, url, repeatX = 1, repeatY = 1, isColor = true, aniso = 8) {
-  const tex = loader.load(url);
+function createFlatHeightTex() {
+  const data = new Uint8Array([128, 128, 128, 255]);
+  const tex = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function loadTex(loader, url, repeatX = 1, repeatY = 1, isColor = true, aniso = 8, maxDim = 0) {
+  const tex = loader.load(url, (loadedTex) => {
+    if (!maxDim || !loadedTex || !loadedTex.image) return;
+    const img = loadedTex.image;
+    const w = img.width || 0;
+    const h = img.height || 0;
+    if (w > maxDim || h > maxDim) {
+      const scale = maxDim / Math.max(w, h);
+      const nw = Math.max(64, Math.round(w * scale));
+      const nh = Math.max(64, Math.round(h * scale));
+      const c = makeCanvas(nw, nh);
+      c.getContext('2d').drawImage(img, 0, 0, nw, nh);
+      loadedTex.image = c;
+      loadedTex.needsUpdate = true;
+    }
+  });
   return configureTex(tex, repeatX, repeatY, isColor, aniso, false);
 }
 
@@ -772,52 +796,58 @@ export function createLicensePlateTexture(text = '911 S', regionColor = '#1b4a9c
   return configureTex(new THREE.CanvasTexture(c), 1, 1, true, 4);
 }
 
-export function loadAllTextures(maxAniso = 8) {
+export function loadAllTextures(maxAniso = 8, opts = {}) {
   const loader = new THREE.TextureLoader();
   const base = './assets/textures';
+  const maxTexSize = opts.maxTexSize || 0;
+  const skipDisplacement = !!opts.skipDisplacement;
+  const flatHeight = skipDisplacement ? createFlatHeightTex() : null;
+  const loadHeight = (name) => (
+    skipDisplacement ? flatHeight : loadTex(loader, `${base}/${name}`, 1, 1, false, 4, maxTexSize)
+  );
 
   return {
     asphalt: {
-      map: loadTex(loader, `${base}/asphalt_diffuse.jpg`, 1, 1, true, maxAniso),
-      normalMap: loadTex(loader, `${base}/asphalt_nor_gl.jpg`, 1, 1, false, maxAniso),
-      roughnessMap: loadTex(loader, `${base}/asphalt_rough.jpg`, 1, 1, false, maxAniso),
-      heightMap: loadTex(loader, `${base}/asphalt_displacement.jpg`, 1, 1, false, 4),
+      map: loadTex(loader, `${base}/asphalt_diffuse.jpg`, 1, 1, true, maxAniso, maxTexSize),
+      normalMap: loadTex(loader, `${base}/asphalt_nor_gl.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      roughnessMap: loadTex(loader, `${base}/asphalt_rough.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      heightMap: loadHeight('asphalt_displacement.jpg'),
     },
     stone: {
-      map: loadTex(loader, `${base}/stone_diffuse.jpg`, 1, 1, true, maxAniso),
-      normalMap: loadTex(loader, `${base}/stone_nor_gl.jpg`, 1, 1, false, maxAniso),
-      roughnessMap: loadTex(loader, `${base}/stone_rough.jpg`, 1, 1, false, maxAniso),
-      heightMap: loadTex(loader, `${base}/stone_displacement.jpg`, 1, 1, false, 4),
+      map: loadTex(loader, `${base}/stone_diffuse.jpg`, 1, 1, true, maxAniso, maxTexSize),
+      normalMap: loadTex(loader, `${base}/stone_nor_gl.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      roughnessMap: loadTex(loader, `${base}/stone_rough.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      heightMap: loadHeight('stone_displacement.jpg'),
     },
     grass: {
-      map: loadTex(loader, `${base}/grass_diffuse.jpg`, 1, 1, true, maxAniso),
-      normalMap: loadTex(loader, `${base}/grass_nor_gl.jpg`, 1, 1, false, maxAniso),
-      roughnessMap: loadTex(loader, `${base}/grass_rough.jpg`, 1, 1, false, maxAniso),
-      heightMap: loadTex(loader, `${base}/grass_displacement.jpg`, 1, 1, false, 4),
+      map: loadTex(loader, `${base}/grass_diffuse.jpg`, 1, 1, true, maxAniso, maxTexSize),
+      normalMap: loadTex(loader, `${base}/grass_nor_gl.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      roughnessMap: loadTex(loader, `${base}/grass_rough.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      heightMap: loadHeight('grass_displacement.jpg'),
     },
     concrete: {
-      map: loadTex(loader, `${base}/concrete_diffuse.jpg`, 1, 1, true, maxAniso),
-      normalMap: loadTex(loader, `${base}/concrete_nor_gl.jpg`, 1, 1, false, maxAniso),
-      roughnessMap: loadTex(loader, `${base}/concrete_rough.jpg`, 1, 1, false, maxAniso),
-      heightMap: loadTex(loader, `${base}/concrete_displacement.jpg`, 1, 1, false, 4),
+      map: loadTex(loader, `${base}/concrete_diffuse.jpg`, 1, 1, true, maxAniso, maxTexSize),
+      normalMap: loadTex(loader, `${base}/concrete_nor_gl.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      roughnessMap: loadTex(loader, `${base}/concrete_rough.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      heightMap: loadHeight('concrete_displacement.jpg'),
     },
     rock: {
-      map: loadTex(loader, `${base}/rock_diffuse.jpg`, 1, 1, true, maxAniso),
-      normalMap: loadTex(loader, `${base}/rock_nor_gl.jpg`, 1, 1, false, maxAniso),
-      roughnessMap: loadTex(loader, `${base}/rock_rough.jpg`, 1, 1, false, maxAniso),
-      heightMap: loadTex(loader, `${base}/rock_displacement.jpg`, 1, 1, false, 4),
+      map: loadTex(loader, `${base}/rock_diffuse.jpg`, 1, 1, true, maxAniso, maxTexSize),
+      normalMap: loadTex(loader, `${base}/rock_nor_gl.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      roughnessMap: loadTex(loader, `${base}/rock_rough.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      heightMap: loadHeight('rock_displacement.jpg'),
     },
     bark: {
-      map: loadTex(loader, `${base}/bark_diffuse.jpg`, 1, 1, true, maxAniso),
-      normalMap: loadTex(loader, `${base}/bark_nor_gl.jpg`, 1, 1, false, maxAniso),
-      roughnessMap: loadTex(loader, `${base}/bark_rough.jpg`, 1, 1, false, maxAniso),
-      heightMap: loadTex(loader, `${base}/bark_displacement.jpg`, 1, 1, false, 4),
+      map: loadTex(loader, `${base}/bark_diffuse.jpg`, 1, 1, true, maxAniso, maxTexSize),
+      normalMap: loadTex(loader, `${base}/bark_nor_gl.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      roughnessMap: loadTex(loader, `${base}/bark_rough.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      heightMap: loadHeight('bark_displacement.jpg'),
     },
     plaster: {
-      map: loadTex(loader, `${base}/plaster_diffuse.jpg`, 1, 1, true, maxAniso),
-      normalMap: loadTex(loader, `${base}/plaster_nor_gl.jpg`, 1, 1, false, maxAniso),
-      roughnessMap: loadTex(loader, `${base}/plaster_rough.jpg`, 1, 1, false, maxAniso),
-      heightMap: loadTex(loader, `${base}/plaster_displacement.jpg`, 1, 1, false, 4),
+      map: loadTex(loader, `${base}/plaster_diffuse.jpg`, 1, 1, true, maxAniso, maxTexSize),
+      normalMap: loadTex(loader, `${base}/plaster_nor_gl.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      roughnessMap: loadTex(loader, `${base}/plaster_rough.jpg`, 1, 1, false, maxAniso, maxTexSize),
+      heightMap: loadHeight('plaster_displacement.jpg'),
     },
     kerb: createKerbTextures(),
     flakeNormal: createFlakeNormalTexture(256),
@@ -856,6 +886,10 @@ export function loadAllTextures(maxAniso = 8) {
       porsche911: createLicensePlateTexture('911 · 992', '#17428c'),
       gtr35: createLicensePlateTexture('GT-R 35', '#b81822'),
       bmw_m5: createLicensePlateTexture('M5 · CS', '#17428c'),
+      chiron: createLicensePlateTexture('W16 · SS', '#1444a8'),
+      amg_gt: createLicensePlateTexture('AMG · GT', '#1c2028'),
+      audi_r8: createLicensePlateTexture('R8 · V10', '#17428c'),
+      mclaren_p1: createLicensePlateTexture('P1 · GTR', '#b84a0c'),
     },
   };
 }

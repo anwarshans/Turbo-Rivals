@@ -2978,6 +2978,87 @@ body.ps5-standalone {
 }
 .ps5-tilt-ring svg { width: 100%; height: 100%; }
 
+/* Laptop Keyboard Controller Mode */
+.ps5-steer-kb {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 18px;
+  background: rgba(10, 15, 26, 0.86);
+  border: 1.5px solid rgba(56, 189, 248, 0.42);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+.kb-head {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #38bdf8;
+  text-align: center;
+}
+.kb-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 8px;
+}
+.kb-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+  transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+}
+.kb-item.active {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+.kb-cap {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+.kb-sub {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  color: rgba(148, 163, 184, 0.85);
+  text-align: center;
+}
+.ps5-kb-bar {
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(10, 15, 26, 0.76);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: rgba(226, 232, 240, 0.88);
+  text-align: center;
+  align-self: center;
+  max-width: 100%;
+}
+.ps5-kb-bar b { color: #38bdf8; }
+@media (max-width: 720px) {
+  .ps5-pad-view:not(.kb-mode) .ps5-kb-bar { display: none; }
+}
+
 /* Center Touchpad */
 .ps5-touchpad {
   display: flex;
@@ -3857,9 +3938,39 @@ body.ps5-standalone {
   gap: 6px;
   flex-wrap: wrap;
 }
+.so-angle-seg {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(11, 16, 26, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+.so-angle-seg button {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.so-angle-seg button.active {
+  background: linear-gradient(135deg, #ff7a2e 0%, #e8b85a 100%);
+  color: #0b0e14;
+  box-shadow: 0 0 12px rgba(255, 122, 46, 0.45);
+}
 .so-start-btn {
   padding: 8px 18px !important;
   font-size: 13px !important;
+}
+@media (max-width: 1180px) {
+  .so-topbar { gap: 8px; }
+  .so-title { font-size: 20px; }
+  .so-top-actions { gap: 4px; }
+  .so-top-actions .sr-tool-btn { padding: 6px 8px; font-size: 10px; }
+  .so-angle-seg button { padding: 0 7px; font-size: 9.5px; }
 }
 .so-hint {
   margin-top: auto;

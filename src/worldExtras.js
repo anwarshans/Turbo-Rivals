@@ -498,6 +498,7 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
 
   let crowdCheerLevel = 0;
   let crowdAccum = 0;
+  let crowdUpdateInterval = 0.045;
   let activeFanCount = nFans;
 
   // Initialize all fan poses once so distant/static fans sit cleanly right on frame 1
@@ -534,6 +535,8 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
     fanArmsR.count = activeFanCount;
     const castSh = !!q.shadows;
     for (const im of cityShadowIMs) im.castShadow = castSh;
+    const dens = q.crowdDensity ?? 1.0;
+    crowdUpdateInterval = dens <= 0.4 ? 0.11 : (dens <= 0.75 ? 0.066 : 0.045);
   }
 
   function setCityGlow(intensity = 0.0) {
@@ -544,9 +547,9 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
   }
 
   function update(dt, time, cars, audio = null, crashFX = null) {
-    // 1. Throttled (~24 Hz) & distance-culled (<125m) cheering fan animation!
+    // 1. Throttled (adaptive 9–22 Hz) & distance-culled (<125m) cheering fan animation!
     crowdAccum += dt;
-    if (crowdAccum >= 0.042) {
+    if (cars.length > 0 && crowdAccum >= crowdUpdateInterval) {
       crowdAccum = 0;
       let maxNear = 0;
       let dirty = false;

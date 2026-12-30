@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { buildCarModel } from './car.js?v=32';
-import { loadVehicleGLB } from './modelLoader.js?v=32';
+import { buildCarModel } from './car.js?v=36';
+import { loadVehicleGLB } from './modelLoader.js?v=36';
 
 const CAMERA_PRESETS = {
   hero:  { yaw: 0.64, pitch: 0.15, dist: 5.45, yOff: 0.56, label: 'HERO' },
@@ -142,8 +142,12 @@ export class ShowroomStage {
     this.mood = 'studio';
     this.mode = 'multi';
     this.focus = 'both';
+    this.showoffAngle = 'front';
+    this.showoffSwayTime = 0;
+    this.lastSlotCount = 0;
     this.lightsOn = false;
     this.slotLightsOn = [false, false, false, false];
+    this.slotRevTimers = [0, 0, 0, 0];
     this.slots = [null, null, null, null]; // [{ specId, carModel }]
 
     // Bake procedural HDR PMREM environments for all 4 lighting moods
@@ -316,7 +320,7 @@ export class ShowroomStage {
     this.keyLight = new THREE.DirectionalLight(0xfff5e8, 2.3);
     this.keyLight.position.set(5.5, 9.5, 6.2);
     this.keyLight.castShadow = true;
-    const shadowSize = this.isMobile ? 1024 : 2048;
+    const shadowSize = this.isMobile ? 512 : 2048;
     this.keyLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.keyLight.shadow.camera.near = 1;
     this.keyLight.shadow.camera.far = 26;
@@ -338,19 +342,28 @@ export class ShowroomStage {
     this.fillLight.position.set(0, 2.6, 8.8);
     this.scene.add(this.fillLight);
 
-    // Polished dark architectural concrete floor
-    const floorGeo = new THREE.CircleGeometry(38, 64);
+    // Polished dark architectural concrete floor (fast standard shader on mobile GPUs!)
+    const floorGeo = new THREE.CircleGeometry(38, this.isMobile ? 40 : 64);
     floorGeo.rotateX(-Math.PI / 2);
-    this.floorMat = new THREE.MeshPhysicalMaterial({
-      map: this.textures.studioFloor?.map || null,
-      roughnessMap: this.textures.studioFloor?.roughnessMap || null,
-      color: MOOD_CONFIGS.studio.floorTint,
-      roughness: 0.24,
-      metalness: 0.22,
-      clearcoat: 0.78,
-      clearcoatRoughness: 0.18,
-      envMapIntensity: 0.85,
-    });
+    this.floorMat = this.isMobile
+      ? new THREE.MeshStandardMaterial({
+          map: this.textures.studioFloor?.map || null,
+          roughnessMap: this.textures.studioFloor?.roughnessMap || null,
+          color: MOOD_CONFIGS.studio.floorTint,
+          roughness: 0.28,
+          metalness: 0.24,
+          envMapIntensity: 0.85,
+        })
+      : new THREE.MeshPhysicalMaterial({
+          map: this.textures.studioFloor?.map || null,
+          roughnessMap: this.textures.studioFloor?.roughnessMap || null,
+          color: MOOD_CONFIGS.studio.floorTint,
+          roughness: 0.24,
+          metalness: 0.22,
+          clearcoat: 0.78,
+          clearcoatRoughness: 0.18,
+          envMapIntensity: 0.85,
+        });
     const floor = new THREE.Mesh(floorGeo, this.floorMat);
     floor.receiveShadow = true;
     this.scene.add(floor);
@@ -527,6 +540,40 @@ export class ShowroomStage {
       this.lightPoolMats.push(mat);
       this.lightPools.push(mesh);
     }
+
+    // Fiery rear exhaust floor blast pools (makes silencer fire unmistakable from ANY angle!)
+    const revCanvas = document.createElement('canvas');
+    revCanvas.width = 128;
+    revCanvas.height = 128;
+    const rctx = revCanvas.getContext('2d');
+    const rg = rctx.createRadialGradient(64, 52, 4, 64, 60, 62);
+    rg.addColorStop(0.0, 'rgba(255, 248, 210, 0.98)');
+    rg.addColorStop(0.28, 'rgba(255, 138, 36, 0.85)');
+    rg.addColorStop(0.62, 'rgba(232, 54, 18, 0.42)');
+    rg.addColorStop(1.0, 'rgba(180, 20, 0, 0.0)');
+    rctx.fillStyle = rg;
+    rctx.fillRect(0, 0, 128, 128);
+    const revTex = new THREE.CanvasTexture(revCanvas);
+    revTex.colorSpace = THREE.SRGBColorSpace;
+    const revPoolGeo = new THREE.PlaneGeometry(2.8, 3.6);
+    revPoolGeo.rotateX(-Math.PI / 2);
+    this.revFlashMats = [];
+    this.revFlashPools = [];
+    for (let i = 0; i < 4; i++) {
+      const rMat = new THREE.MeshBasicMaterial({
+        map: revTex,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const rMesh = new THREE.Mesh(revPoolGeo, rMat);
+      rMesh.position.y = 0.015;
+      rMesh.visible = false;
+      this.scene.add(rMesh);
+      this.revFlashMats.push(rMat);
+      this.revFlashPools.push(rMesh);
+    }
   }
 
   _getPinchDist() {
@@ -562,7 +609,7 @@ export class ShowroomStage {
         const curDist = this._getPinchDist();
         if (this.pinchStartDist > 10 && curDist > 10) {
           const delta = this.pinchStartDist - curDist;
-          this.targetDist = THREE.MathUtils.clamp(this.targetDist + delta * 0.018, 3.6, 12.8);
+          this.targetDist = THREE.MathUtils.clamp(this.targetDist + delta * 0.018, 3.6, 18.5);
           this.pinchStartDist = curDist;
           this.idleTimer = 4.0;
         }
@@ -605,7 +652,7 @@ export class ShowroomStage {
     c.addEventListener('wheel', (e) => {
       if (!this.active) return;
       e.preventDefault();
-      this.targetDist = THREE.MathUtils.clamp(this.targetDist + e.deltaY * 0.0045, 3.6, 12.8);
+      this.targetDist = THREE.MathUtils.clamp(this.targetDist + e.deltaY * 0.0045, 3.6, 18.5);
       this.idleTimer = 3.5;
     }, { passive: false });
   }
@@ -613,6 +660,11 @@ export class ShowroomStage {
   setActive(isActive) {
     this.active = isActive;
     this.canvas.style.cursor = isActive ? 'grab' : 'default';
+  }
+
+  setQuality(q) {
+    if (this.keyLight) this.keyLight.castShadow = !!(q && q.shadows);
+    if (this.dustMotes) this.dustMotes.visible = !!(q && q.id !== 'potato');
   }
 
   setMood(moodId) {
@@ -702,18 +754,43 @@ export class ShowroomStage {
   }
 
   triggerRev(slotIdx = 0) {
-    const s = this.slots[slotIdx];
+    const idx = Math.max(0, Math.min(3, Number(slotIdx) || 0));
+    const s = this.slots[idx];
     if (s?.carModel?.triggerShowroomRev) s.carModel.triggerShowroomRev();
+    this.slotRevTimers[idx] = 1.2;
+  }
+
+  setShowoffAngle(angleKey = 'front') {
+    this.showoffAngle = ['front', 'rear', 'wide'].includes(angleKey) ? angleKey : 'front';
+    this.showoffSwayTime = 0;
+    this.setFocus('both');
+    return this.showoffAngle;
   }
 
   setFocus(focus) {
     this.focus = focus;
     if (this.mode === 'showoff') {
-      const cnt = this.slots.filter(Boolean).length;
-      this.desiredLookTarget.set(0, 0.72, cnt >= 3 ? 0.25 : 0.1);
-      this.targetDist = cnt <= 1 ? 5.5 : (cnt === 2 ? 7.8 : 10.6);
-      this.targetYaw = 0.08;
-      this.targetPitch = 0.16;
+      const cnt = Math.max(1, this.slots.filter(Boolean).length);
+      const baseDist = cnt <= 1 ? 5.8 : (cnt === 2 ? 8.8 : (cnt === 3 ? 10.8 : 12.2));
+      if (this.showoffAngle === 'rear') {
+        this.desiredLookTarget.set(0, 0.68, cnt >= 3 ? 0.12 : 0.08);
+        this.targetDist = baseDist * 0.98;
+        this.targetYaw = Math.PI;
+        this.targetPitch = 0.15;
+      } else if (this.showoffAngle === 'wide') {
+        this.desiredLookTarget.set(0, 0.62, cnt >= 3 ? 0.18 : 0.1);
+        this.targetDist = baseDist + 1.4;
+        this.targetYaw = 0.24;
+        this.targetPitch = 0.34;
+      } else {
+        this.desiredLookTarget.set(0, 0.72, cnt >= 3 ? 0.12 : 0.08);
+        this.targetDist = baseDist;
+        this.targetYaw = 0.0;
+        this.targetPitch = 0.17;
+      }
+      this.showoffSwayTime = 0;
+      this.idleTimer = 1.6;
+      return;
     } else if (this.mode === 'single') {
       this.desiredLookTarget.set(0, 0.56, 0);
       this.targetDist = Math.min(this.targetDist, 6.2);
@@ -745,6 +822,8 @@ export class ShowroomStage {
     const count = isShowoff
       ? Math.max(1, Math.min(4, countOverride || specs.length || 1))
       : (mode === 'single' ? 1 : 2);
+    const countChanged = this.lastSlotCount !== count;
+    this.lastSlotCount = count;
 
     if (this.singleStage) this.singleStage.visible = mode === 'single' || (isShowoff && count === 1);
     this.twinRings.visible = mode === 'multi' || (isShowoff && count === 2);
@@ -761,12 +840,25 @@ export class ShowroomStage {
     }
 
     const env = this.envMaps[this.mood] || this.envMaps.studio;
-    const vFormation = [
-      [-4.15, 1.15, 0.42],
-      [-1.38, -0.35, 0.16],
-      [1.38, -0.35, -0.16],
-      [4.15, 1.15, -0.42],
-    ];
+    const formations = {
+      1: [[0, 0, -0.06]],
+      2: [
+        [-2.35, 0.15, 0.30],
+        [2.35, 0.15, -0.30],
+      ],
+      3: [
+        [-3.45, 0.48, 0.32],
+        [0, -0.32, 0.0],
+        [3.45, 0.48, -0.32],
+      ],
+      4: [
+        [-3.85, 0.72, 0.34],
+        [-1.28, -0.32, 0.12],
+        [1.28, -0.32, -0.12],
+        [3.85, 0.72, -0.34],
+      ],
+    };
+    const activeFormation = formations[count] || formations[4];
 
     for (let i = 0; i < 4; i++) {
       if (i >= count) {
@@ -775,6 +867,7 @@ export class ShowroomStage {
           this.slots[i] = null;
         }
         if (this.lightPools[i]) this.lightPools[i].visible = false;
+        if (this.revFlashPools[i]) this.revFlashPools[i].visible = false;
         continue;
       }
 
@@ -839,31 +932,27 @@ export class ShowroomStage {
 
       // Position and angle neatly on studio floor
       const root = cm.root;
-      if (count === 1) {
-        root.position.set(0, 0, 0);
-        root.rotation.set(0, -0.04, 0);
-        this.lightPools[i].visible = true;
-        this.lightPools[i].position.set(0, 0.012, 3.85);
-        this.lightPools[i].rotation.y = -0.04;
-      } else if (count === 2) {
-        const px = i === 0 ? -2.35 : 2.35;
-        const rotY = i === 0 ? 0.32 : -0.32;
-        root.position.set(px, 0, 0.15);
-        root.rotation.set(0, rotY, 0);
-        this.lightPools[i].visible = true;
-        this.lightPools[i].position.set(px + Math.sin(rotY) * 3.85, 0.012, 0.15 + Math.cos(rotY) * 3.85);
-        this.lightPools[i].rotation.y = rotY;
-      } else {
-        const [px, pz, rotY] = vFormation[i];
-        root.position.set(px, 0, pz);
-        root.rotation.set(0, rotY, 0);
+      const [px, pz, rotY] = activeFormation[i];
+      root.position.set(px, 0, pz);
+      root.rotation.set(0, rotY, 0);
+
+      if (isShowoff && count >= 3 && this.showoffPlinths[i]) {
+        this.showoffPlinths[i].position.set(px, 0, pz);
+      }
+
+      if (this.lightPools[i]) {
         this.lightPools[i].visible = true;
         this.lightPools[i].position.set(px + Math.sin(rotY) * 3.85, 0.012, pz + Math.cos(rotY) * 3.85);
         this.lightPools[i].rotation.y = rotY;
       }
+      if (this.revFlashPools[i]) {
+        this.revFlashPools[i].visible = true;
+        this.revFlashPools[i].position.set(px - Math.sin(rotY) * 2.55, 0.015, pz - Math.cos(rotY) * 2.55);
+        this.revFlashPools[i].rotation.y = rotY;
+      }
     }
 
-    if (modeChanged || focus) {
+    if (modeChanged || countChanged || focus) {
       this.setFocus(focus || (mode === 'single' ? 'p1' : 'both'));
     }
   }
@@ -871,9 +960,25 @@ export class ShowroomStage {
   render(dt) {
     if (!this.active) return;
 
-    // Update live showroom exhaust flames & chassis torque rock FX
+    // Update live showroom exhaust flames, fiery floor blast pools & chassis torque rock FX
+    const nowSec = performance.now() * 0.001;
     for (let i = 0; i < this.slots.length; i++) {
       this.slots[i]?.carModel?.updateShowroomFx?.(dt);
+      if (this.slotRevTimers[i] > 0) {
+        this.slotRevTimers[i] = Math.max(0, this.slotRevTimers[i] - dt);
+        const rem = this.slotRevTimers[i];
+        const envFade = Math.min(1, rem / 0.32);
+        const flicker = 0.5 + 0.5 * Math.sin(nowSec * 48 + i * 2.1) * Math.cos(nowSec * 29 + i);
+        if (this.revFlashMats[i]) {
+          this.revFlashMats[i].opacity = rem > 0 ? (0.38 + flicker * 0.5) * envFade : 0.0;
+        }
+        if (this.revFlashPools[i]) {
+          const s = 0.88 + flicker * 0.36;
+          this.revFlashPools[i].scale.set(s, 1, s);
+        }
+      } else if (this.revFlashMats[i] && this.revFlashMats[i].opacity !== 0) {
+        this.revFlashMats[i].opacity = 0.0;
+      }
     }
 
     // Subtle dust mote drift & podium LED arrival pulse
@@ -894,8 +999,16 @@ export class ShowroomStage {
     }
 
     if (!this.dragging) {
-      if (this.idleTimer > 0) this.idleTimer -= dt;
-      else if (this.autoSpin) this.targetYaw += dt * 0.14;
+      if (this.idleTimer > 0) {
+        this.idleTimer -= dt;
+      } else if (this.mode === 'showoff') {
+        this.showoffSwayTime += dt;
+        const baseYaw = this.showoffAngle === 'rear' ? Math.PI : (this.showoffAngle === 'wide' ? 0.24 : 0.0);
+        const amp = this.showoffAngle === 'wide' ? 0.18 : 0.24;
+        this.targetYaw = baseYaw + Math.sin(this.showoffSwayTime * 0.42) * amp;
+      } else if (this.autoSpin) {
+        this.targetYaw += dt * 0.14;
+      }
     }
 
     const damp = Math.min(1, dt * 6.5);
@@ -910,9 +1023,16 @@ export class ShowroomStage {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
 
-    // Auto-pull camera back slightly in portrait mobile viewports so entire car fits cleanly
+    // Auto-pull camera back slightly in portrait mobile viewports, and guarantee full lineup fit in Show-Off mode!
     const portraitBoost = aspect < 1.0 ? Math.min(1.62, (1.0 / Math.max(0.50, aspect)) * 0.86) : 1.0;
-    const effDist = this.dist * portraitBoost;
+    let effDist = this.dist * portraitBoost;
+    if (this.mode === 'showoff') {
+      const cnt = Math.max(1, this.slots.filter(Boolean).length);
+      const halfSpan = cnt <= 1 ? 2.5 : (cnt === 2 ? 4.15 : (cnt === 3 ? 5.15 : 5.55));
+      const vHalfTan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+      const minFitDist = (halfSpan / (vHalfTan * Math.max(0.65, aspect))) * 1.06;
+      effDist = Math.max(effDist, minFitDist);
+    }
 
     const cx = this.lookTarget.x + Math.sin(this.yaw) * Math.cos(this.pitch) * effDist;
     const cy = this.lookTarget.y + Math.sin(this.pitch) * effDist + 0.18;

@@ -5,30 +5,30 @@ import {
   NPC_DIFFICULTIES, NPC_STYLES, NPC_NAMES,
   RIM_COLORS, CALIPER_COLORS, UNDERGLOW_COLORS, TUNING_UPGRADES,
   TIME_OF_DAY_PRESETS, GAME_MODES,
-} from './config.js?v=32';
-import { ProgressionManager, ACHIEVEMENTS } from './progression.js?v=32';
-import { GameModeController } from './gameModes.js?v=32';
-import { loadAllTextures } from './textures.js?v=32';
-import { createAtmosphericSky } from './shaders/sky.js?v=32';
-import { WaterRippleSystem } from './shaders/water.js?v=32';
-import { VolumetricSmokeSystem } from './shaders/volumetricSmoke.js?v=32';
-import { CrashFXSystem } from './shaders/crashFX.js?v=32';
-import { WeatherSystem } from './shaders/weather.js?v=32';
-import { SplitScreenPostProcess } from './shaders/postProcess.js?v=32';
-import { buildTrack } from './track.js?v=32';
-import { buildWorldExtras } from './worldExtras.js?v=32';
-import { buildCarModel } from './car.js?v=32';
-import { ShowroomStage } from './showroom.js?v=32';
-import { loadVehicleGLB } from './modelLoader.js?v=32';
-import { CarPhysics } from './physics.js?v=32';
-import { AIDriver, TrafficSystem } from './ai.js?v=32';
-import { RaceCamera } from './camera.js?v=32';
-import { InputManager, formatKeyCode } from './input.js?v=32';
-import { AudioEngine } from './audio.js?v=32';
-import { HudManager, formatTime } from './hud.js?v=32';
-import { PS5Host } from './ps5Network.js?v=32';
-import { renderQrToSvg } from './qrCode.js?v=32';
-import { PS5ControllerUI } from './ps5Controller.js?v=32';
+} from './config.js?v=36';
+import { ProgressionManager, ACHIEVEMENTS } from './progression.js?v=36';
+import { GameModeController } from './gameModes.js?v=36';
+import { loadAllTextures } from './textures.js?v=36';
+import { createAtmosphericSky } from './shaders/sky.js?v=36';
+import { WaterRippleSystem } from './shaders/water.js?v=36';
+import { VolumetricSmokeSystem } from './shaders/volumetricSmoke.js?v=36';
+import { CrashFXSystem } from './shaders/crashFX.js?v=36';
+import { WeatherSystem } from './shaders/weather.js?v=36';
+import { SplitScreenPostProcess } from './shaders/postProcess.js?v=36';
+import { buildTrack } from './track.js?v=36';
+import { buildWorldExtras } from './worldExtras.js?v=36';
+import { buildCarModel } from './car.js?v=36';
+import { ShowroomStage } from './showroom.js?v=36';
+import { loadVehicleGLB } from './modelLoader.js?v=36';
+import { CarPhysics } from './physics.js?v=36';
+import { AIDriver, TrafficSystem } from './ai.js?v=36';
+import { RaceCamera } from './camera.js?v=36';
+import { InputManager, formatKeyCode } from './input.js?v=36';
+import { AudioEngine } from './audio.js?v=36';
+import { HudManager, formatTime } from './hud.js?v=36';
+import { PS5Host } from './ps5Network.js?v=36';
+import { renderQrToSvg } from './qrCode.js?v=36';
+import { PS5ControllerUI } from './ps5Controller.js?v=36';
 
 // --- DOM References ---
 const canvas = document.getElementById('game-canvas');
@@ -127,7 +127,7 @@ const PLAYER_BADGE_COLORS = ['#e63946', '#2ea8ff', '#22c55e', '#f59e0b'];
 // --- Renderer ---
 const renderer = new THREE.WebGLRenderer({
   canvas,
-  antialias: true, // Crisp MSAA edges in the full-viewport showroom
+  antialias: !isSmallMobile, // Disable main-buffer MSAA on high-DPI phones to cut GPU bandwidth in half!
   powerPreference: 'high-performance',
   stencil: false,
 });
@@ -136,7 +136,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // Composite shader encodes sRGB once!
 renderer.toneMapping = THREE.NoToneMapping; // Composite shader applies ACES Filmic once!
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = isSmallMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.autoClear = false;
 
 // --- Scene & Lighting ---
@@ -188,9 +188,12 @@ for (const l of csm.lights) {
 const sky = createAtmosphericSky(RACE_CONFIG.sunDirection);
 scene.add(sky.mesh);
 
-// --- Load Photoscanned CC0 + Procedural PBR Textures ---
-const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-const textures = loadAllTextures(maxAniso);
+// --- Load Photoscanned CC0 + Procedural PBR Textures (capped for phone VRAM!) ---
+const maxAniso = Math.min(isSmallMobile ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
+const texOpts = isSmallMobile
+  ? { maxTexSize: 512, skipDisplacement: true }
+  : (isTouchDevice ? { maxTexSize: 1024, skipDisplacement: false } : { maxTexSize: 2048, skipDisplacement: false });
+const textures = loadAllTextures(maxAniso, texOpts);
 
 // --- Build Original Track Environment ("VALE DEL LAGO" / "HYPER STRAIGHT") ---
 let track = buildTrack(scene, textures, { csm, quality: currentQuality, layout: 'circuit' });
@@ -401,10 +404,13 @@ try {
   if (savedAuto !== null) autoFpsEnabled = savedAuto === '1';
 } catch {}
 let dynamicScaleMult = 1.0;
+let directPixelRatioMult = 1.0;
+let lowFpsStreak = 0;
 let govAccum = 0;
 let govFrames = 0;
+const QUALITY_ORDER = ['ultra', 'high', 'medium', 'low', 'potato'];
 
-// Hardware & GPU auto-profiler (picks smooth defaults on ANY device!)
+// Hardware & GPU auto-profiler (picks smooth 60 FPS defaults on ANY phone or laptop!)
 function detectRecommendedQuality() {
   try {
     const gl = renderer.getContext();
@@ -418,15 +424,20 @@ function detectRecommendedQuality() {
     const isWebGL2 = renderer.capabilities.isWebGL2;
 
     if (isSoftware || !isWebGL2 || cores <= 2 || mem <= 2) return 'potato';
-    if (isSmallMobile) return (cores <= 4 || mem <= 3) ? 'low' : 'medium';
-    if (/intel.*(hd|uhd)\s*(400|500|510|520|530|600|605|610|620|630)|mali-g5|adreno.*(50|61)/.test(gpuName)) {
+    if (isSmallMobile) {
+      if (/mali-g5|mali-t|adreno.*(50|51|61|62)|powervr|sgx|apple a(9|10|11)/.test(gpuName) || cores <= 4 || mem <= 3) {
+        return 'potato';
+      }
       return 'low';
     }
-    if (isTouchDevice) return 'medium';
+    if (isTouchDevice) return (cores <= 4 || mem <= 4) ? 'low' : 'medium';
+    if (/intel.*(hd|uhd)\s*(400|500|510|520|530|600|605|610|620|630)|radeon.*vega\s*3|geforce\s*mx(110|130)/.test(gpuName)) {
+      return 'low';
+    }
     if (cores <= 4 && mem <= 4) return 'medium';
     return 'high';
   } catch {
-    return isSmallMobile ? 'medium' : 'high';
+    return isSmallMobile ? 'low' : 'high';
   }
 }
 
@@ -502,12 +513,17 @@ const audio = new AudioEngine();
 const hud = new HudManager(track);
 
 // --- Quality & Layout Hot-Swap ---
-function applyQuality(presetId) {
+function applyQuality(presetId, { preserveGov = false } = {}) {
   const q = QUALITY_PRESETS[presetId] || QUALITY_PRESETS.high;
   currentQuality = q;
-  dynamicScaleMult = 1.0;
+  if (!preserveGov) {
+    dynamicScaleMult = 1.0;
+    directPixelRatioMult = 1.0;
+    lowFpsStreak = 0;
+  }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatioCap));
+  const effPR = Math.max(0.70, Math.min(window.devicePixelRatio || 1, q.pixelRatioCap) * directPixelRatioMult);
+  renderer.setPixelRatio(effPR);
   renderer.setSize(window.innerWidth, window.innerHeight);
 
   // Toggle shadows & update CSM shadow map resolution cleanly
@@ -543,6 +559,7 @@ function applyQuality(presetId) {
   worldExtras.updateQuality(q);
   water.setSimEnabled(q.waterSim);
   smoke.setQuality(q);
+  if (typeof showroom !== 'undefined') showroom.setQuality(q);
 
   if (qualityDescEl) qualityDescEl.textContent = q.description;
   document.querySelectorAll('[data-q]').forEach((btn) => {
@@ -655,20 +672,22 @@ function renderShowoffCards() {
   if (titleEl) titleEl.textContent = `SHOW-OFF STAGE · ${ps5Host?.code || 'LOCAL'}`;
   if (trkEl) trkEl.textContent = currentTrackPreset.label.toUpperCase();
   if (!box) return;
-  const connectedCount = ps5Host ? ps5Host.slots.filter(Boolean).length : 0;
-  const showCount = Math.max(humanPlayers, connectedCount, 1);
+  const showCount = Math.max(1, Math.min(4, humanPlayers));
+  const hosting = !!(ps5Host && ps5Host.active);
   const html = [];
-  for (let i = 0; i < Math.min(4, showCount); i++) {
+  for (let i = 0; i < showCount; i++) {
     const spec = CAR_SPECS[selectedCarIdx[i] % CAR_SPECS.length];
     const paint = getSelectedPaint(i);
     const cust = getSlotCustomization(i);
     const isRev = ps5SlotRevTimer[i] > 0;
     const isReady = ps5SlotReady[i];
+    const isConn = hosting && !!ps5Host.slots[i];
     const lightsOn = ps5SlotLights[i];
+    const statusLbl = isReady ? 'READY ✓' : (hosting ? (isConn ? 'CONNECTED' : 'WAITING') : 'SHOWING');
     html.push(
       `<div class="so-card p${i + 1}${isRev ? ' revving' : ''}${isReady ? ' ready' : ''}">` +
       `<div class="so-card-head"><span class="so-card-name">P${i + 1} · ${playerNames[i] || `PLAYER ${i + 1}`}</span>` +
-      `<span class="so-badge${isReady ? ' ok' : ''}">${isReady ? 'READY ✓' : 'SHOWING'}</span></div>` +
+      `<span class="so-badge${isReady ? ' ok' : (isConn ? ' on' : '')}">${statusLbl}</span></div>` +
       `<div class="so-card-car">${spec.brand} ${spec.modelTitle} · ${paint.name}</div>` +
       `<div class="so-card-badges">` +
       `<span class="so-badge${lightsOn ? ' on' : ''}">${lightsOn ? '💡 LIGHTS ON' : 'LIGHTS OFF'}</span>` +
@@ -680,9 +699,14 @@ function renderShowoffCards() {
   box.innerHTML = html.join('');
 }
 
+function syncShowoffAngleButtons(angleKey) {
+  document.querySelectorAll('[data-so-angle]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.soAngle === angleKey);
+  });
+}
+
 function syncShowoffStage(forceFocus = false) {
-  const connectedCount = ps5Host ? ps5Host.slots.filter(Boolean).length : 0;
-  const count = Math.max(humanPlayers, connectedCount, 1);
+  const count = Math.max(1, Math.min(4, humanPlayers));
   const specs = [];
   const paints = [];
   const customs = [];
@@ -720,6 +744,9 @@ function enterShowoffStage() {
   showroom.setActive(true);
   if (showroom.mood === 'studio') showroom.setMood('night');
   syncShowoffStage(true);
+  const angle = showroom.setShowoffAngle('front');
+  syncShowoffAngleButtons(angle);
+  updateStartButtonsUI();
   broadcastPS5State();
 }
 
@@ -1134,7 +1161,11 @@ function applyPlayerCount(count) {
   updateSetupSummary();
   if (ps5Host) updatePS5HostSlotsUI(ps5Host.slots);
   updateStartButtonsUI();
-  syncShowroom(isSingle ? 'p1' : (humanPlayers === 2 ? 'both' : 'p1'));
+  if (gameState === 'showoff') {
+    syncShowoffStage(true);
+  } else {
+    syncShowroom(isSingle ? 'p1' : (humanPlayers === 2 ? 'both' : 'p1'));
+  }
 }
 
 function applyGameMode(mode) {
@@ -1175,6 +1206,29 @@ function updateTouchVisibility() {
   }
 }
 
+function requestStartFromLobby() {
+  const effectiveHumans = activeRaceMode !== 'race' ? 1 : humanPlayers;
+  if (gameState === 'menu') {
+    for (let s = 0; s < effectiveHumans; s++) {
+      if (!progression.isUnlocked(CAR_SPECS[selectedCarIdx[s]].id)) {
+        hud.showToast(`P${s + 1} CAR LOCKED`, `Unlock or pick another car for P${s + 1}`);
+        return;
+      }
+    }
+    enterShowoffStage();
+    const gate = getPS5ReadyGate();
+    if (gate.active && !gate.allReady) {
+      hud.showToast('SHOW-OFF STAGE', 'Tap READY on all controllers, then START RACE');
+    } else {
+      hud.showToast('SHOW-OFF STAGE', 'Flex your cars — press START RACE to launch!');
+    }
+    return;
+  }
+  if (gameState === 'showoff') {
+    startRace();
+  }
+}
+
 function startRace() {
   const effectiveHumans = activeRaceMode !== 'race' ? 1 : humanPlayers;
   // Enforce All-Ready gate when hosting PS5 wireless controllers
@@ -1196,6 +1250,8 @@ function startRace() {
       return;
     }
   }
+  document.getElementById('ps5-showoff-hud')?.classList.add('hidden');
+  ps5Modal?.classList.add('hidden');
   for (let i = 0; i < 4; i++) ps5SlotReady[i] = false;
   audio.unlock();
   audio.playStartup();
@@ -1403,7 +1459,7 @@ input.onRestart = () => {
   }
 };
 input.onAnyStart = () => {
-  if (gameState === 'menu') startRace();
+  if (gameState === 'menu' || gameState === 'showoff') requestStartFromLobby();
 };
 input.onCameraCycle = (gpIdx) => cycleCameraForSlot(Number.isInteger(gpIdx) ? gpIdx : 0);
 input.onShiftUp = (gpIdx) => shiftUpForSlot(Number.isInteger(gpIdx) ? gpIdx : 0);
@@ -1626,7 +1682,7 @@ document.getElementById('btn-close-profile')?.addEventListener('click', () => {
   audio.playUiClick();
 });
 
-document.getElementById('btn-start').addEventListener('click', startRace);
+document.getElementById('btn-start').addEventListener('click', requestStartFromLobby);
 document.getElementById('btn-resume').addEventListener('click', togglePause);
 document.getElementById('btn-restart').addEventListener('click', startRace);
 document.getElementById('btn-menu').addEventListener('click', goToMenu);
@@ -2106,7 +2162,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 const handleViewportResize = () => {
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, currentQuality.pixelRatioCap));
+  const effPR = Math.max(0.70, Math.min(window.devicePixelRatio || 1, currentQuality.pixelRatioCap) * directPixelRatioMult);
+  renderer.setPixelRatio(effPR);
   renderer.setSize(window.innerWidth, window.innerHeight);
   updateTouchVisibility();
 };
@@ -2373,33 +2430,74 @@ function animate(now) {
     });
   }
 
-  // Adaptive FPS dynamic resolution scaling (keeps gameplay buttery smooth on ANY GPU!)
-  if (autoFpsEnabled && gameState === 'racing' && currentQuality.postProcess) {
+  // Universal Adaptive FPS Governor (works on BOTH postProcess & direct phone tiers!)
+  if (autoFpsEnabled && gameState === 'racing') {
     govAccum += rawDt;
     govFrames++;
     if (govAccum >= 2.5) {
       const avgFps = govFrames / govAccum;
       govAccum = 0;
       govFrames = 0;
-      if (avgFps < 38 && dynamicScaleMult > 0.68) {
-        dynamicScaleMult = Math.max(0.68, +(dynamicScaleMult - 0.08).toFixed(2));
-      } else if (avgFps > 54 && dynamicScaleMult < 1.0) {
-        dynamicScaleMult = Math.min(1.0, +(dynamicScaleMult + 0.05).toFixed(2));
+
+      if (currentQuality.postProcess) {
+        if (avgFps < 38 && dynamicScaleMult > 0.82) {
+          dynamicScaleMult = Math.max(0.82, +(dynamicScaleMult - 0.06).toFixed(2));
+        } else if (avgFps > 54 && dynamicScaleMult < 1.0) {
+          dynamicScaleMult = Math.min(1.0, +(dynamicScaleMult + 0.05).toFixed(2));
+        }
+        if (avgFps < 28) {
+          lowFpsStreak++;
+          if (lowFpsStreak >= 2) {
+            const curIdx = QUALITY_ORDER.indexOf(currentQuality.id);
+            if (curIdx >= 0 && curIdx < QUALITY_ORDER.length - 1) {
+              const nextId = QUALITY_ORDER[curIdx + 1];
+              applyQuality(nextId);
+              hud.showToast('AUTO-OPTIMIZED', `${currentQuality.label} for smoother FPS`);
+            }
+          }
+        } else {
+          lowFpsStreak = 0;
+        }
+      } else {
+        // Direct render mode (Low / Ultra Low phones)
+        if (avgFps < 30 && directPixelRatioMult > 0.72) {
+          directPixelRatioMult = Math.max(0.72, +(directPixelRatioMult - 0.08).toFixed(2));
+          const effPR = Math.max(0.70, Math.min(window.devicePixelRatio || 1, currentQuality.pixelRatioCap) * directPixelRatioMult);
+          renderer.setPixelRatio(effPR);
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        } else if (avgFps > 52 && directPixelRatioMult < 1.0) {
+          directPixelRatioMult = Math.min(1.0, +(directPixelRatioMult + 0.08).toFixed(2));
+          const effPR = Math.max(0.70, Math.min(window.devicePixelRatio || 1, currentQuality.pixelRatioCap) * directPixelRatioMult);
+          renderer.setPixelRatio(effPR);
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        if (avgFps < 24 && currentQuality.id === 'low') {
+          lowFpsStreak++;
+          if (lowFpsStreak >= 2) {
+            applyQuality('potato');
+            hud.showToast('AUTO-OPTIMIZED', 'Ultra Low for smoother FPS');
+          }
+        } else {
+          lowFpsStreak = 0;
+        }
       }
     }
   }
 
-  // Throttled Dynamic CubeCamera Reflections (skipped cleanly on Ultra Low!)
-  if (currentQuality.dynamicEnvSize > 0) {
-    const envInterval = currentQuality.dynamicEnvInterval * (isSmallMobile ? 2 : 1);
+  const renderHumans = activeRaceMode !== 'race' ? 1 : humanPlayers;
+  const isQuad = renderHumans >= 3;
+
+  // Throttled Dynamic CubeCamera Reflections (skipped cleanly on Ultra Low, Low, phones & 3P/4P quad!)
+  if (currentQuality.dynamicEnvSize > 0 && !isSmallMobile && !isQuad) {
+    const envInterval = currentQuality.dynamicEnvInterval * (isTouchDevice ? 2 : 1);
     if (frameCount % envInterval === 0 && gameState !== 'paused') {
-      const focusIdx = Math.floor(frameCount / envInterval) % 2;
+      const focusIdx = Math.floor(frameCount / envInterval) % Math.max(1, Math.min(2, renderHumans));
       updateDynamicReflections(focusIdx);
     }
   }
 
-  // Collect hot exhaust world positions for Heat Haze Distortion (skip when off!)
-  const exhaustInfos = (currentQuality.postProcess && currentQuality.heatHaze)
+  // Collect hot exhaust world positions for Heat Haze Distortion (skip when off or in quad!)
+  const exhaustInfos = (currentQuality.postProcess && currentQuality.heatHaze && !isQuad)
     ? [0, 1].filter((i) => carModels[i] && carPhysics[i]).map((i) => ({
         pos: carModels[i].getExhaustWorldCenter(),
         intensity: 0.42 + carPhysics[i].rpmNormalized * 0.58,
@@ -2417,10 +2515,15 @@ function animate(now) {
     : currentQuality;
 
   // --- Render Path (1P / 2P / 3P / 4P Quad Split-Screen) ---
-  const renderHumans = activeRaceMode !== 'race' ? 1 : humanPlayers;
-  const quadScale = renderHumans >= 3 ? 0.85 : 1.0;
-  const vpQuality = quadScale < 1.0
-    ? { ...effQuality, renderScale: effQuality.renderScale * quadScale }
+  // Keep 3P/4P quarter-viewports razor sharp & skip heavy raymarch/smear passes (4 quarters = 1 fullscreen pixel budget!)
+  const vpQuality = isQuad
+    ? {
+        ...effQuality,
+        renderScale: Math.max(effQuality.id === 'low' ? 0.88 : 0.98, effQuality.renderScale),
+        motionBlur: false,
+        heatHaze: false,
+        godRays: false,
+      }
     : effQuality;
 
   let rects;
@@ -2486,7 +2589,10 @@ function animate(now) {
       else rig.camera.layers.enable(10 + j);
     }
     csm.camera = rig.camera;
-    if (currentQuality.shadows && (i === 0 || (renderHumans <= 2 && currentQuality.shadowUpdateEveryFrame))) {
+    if (
+      currentQuality.shadows &&
+      (i === 0 || (isQuad && currentQuality.shadowMapSize >= 1024 && displayFps >= 44) || (renderHumans <= 2 && currentQuality.shadowUpdateEveryFrame))
+    ) {
       csm.update();
     }
 
@@ -2504,11 +2610,15 @@ function animate(now) {
         time: elapsed,
         cameraSpeedNorm: Math.min(1, Math.abs(car.speed) / 72),
         turboIntensity: (car.turboActive || car.padBoostTimer > 0) ? 1.0 : 0.0,
+        sharpenStrength: isQuad ? 0.36 : 0.22,
+        bloomRadius: isQuad ? 0.0020 : 0.0042,
       });
     }
   }
 
-  hud.update(carPhysics, raceTime, displayFps, currentQuality.label, totalLaps, renderHumans);
+  if (!(isTouchDevice || isQuad) || frameCount % 2 === 0) {
+    hud.update(carPhysics, raceTime, displayFps, currentQuality.label, totalLaps, renderHumans);
+  }
 
   // Stream live telemetry & haptic events to connected PS5 phone controllers
   if (ps5Host && ps5Host.active && (gameState === 'racing' || gameState === 'countdown')) {
@@ -2558,8 +2668,8 @@ function updateStartButtonsUI() {
   const mainBtn = document.getElementById('btn-start');
 
   if (!gate.active) {
-    if (hostBtn) { hostBtn.disabled = false; hostBtn.textContent = 'START RACE'; }
-    if (soBtn) { soBtn.disabled = false; soBtn.textContent = 'START RACE'; }
+    if (hostBtn) { hostBtn.disabled = false; hostBtn.textContent = gameState === 'showoff' ? 'START RACE →' : 'SHOW-OFF STAGE →'; }
+    if (soBtn) { soBtn.disabled = false; soBtn.textContent = 'START RACE →'; }
     if (mainBtn) {
       mainBtn.disabled = false;
       const sp = mainBtn.querySelector('span');
@@ -2568,19 +2678,31 @@ function updateStartButtonsUI() {
     return;
   }
 
-  let label = 'START RACE ✓';
+  let soLabel = 'START RACE ✓';
   if (gate.connectedCount < gate.requiredCount) {
-    label = `WAITING PLAYERS ${gate.connectedCount}/${gate.requiredCount}`;
+    soLabel = `WAITING PLAYERS ${gate.connectedCount}/${gate.requiredCount}`;
   } else if (!gate.allReady) {
-    label = `WAITING READY ${gate.readyCount}/${gate.requiredCount}`;
+    soLabel = `WAITING READY ${gate.readyCount}/${gate.requiredCount}`;
   }
 
-  if (hostBtn) { hostBtn.disabled = !gate.allReady; hostBtn.textContent = label; }
-  if (soBtn) { soBtn.disabled = !gate.allReady; soBtn.textContent = label; }
+  // Main menu & QR modal launch directly into Show-Off Stage first; Show-Off Stage enforces All-Ready gate!
   if (mainBtn) {
-    mainBtn.disabled = !gate.allReady;
+    mainBtn.disabled = false;
     const sp = mainBtn.querySelector('span');
-    if (sp) sp.textContent = label;
+    if (sp) sp.textContent = 'SHOW-OFF STAGE →';
+  }
+  if (hostBtn) {
+    if (gameState === 'showoff') {
+      hostBtn.disabled = !gate.allReady;
+      hostBtn.textContent = soLabel;
+    } else {
+      hostBtn.disabled = false;
+      hostBtn.textContent = 'SHOW-OFF STAGE →';
+    }
+  }
+  if (soBtn) {
+    soBtn.disabled = !gate.allReady;
+    soBtn.textContent = soLabel;
   }
 }
 
@@ -2727,6 +2849,10 @@ function updatePS5HostSlotsUI(slots) {
 
 function handlePS5Action(slot, action) {
   const sIdx = Math.max(0, Math.min(3, Number(slot) || 0));
+  const autoShowoffActions = ['rev', 'lights', 'neon', 'paint', 'carPrev', 'carNext', 'ready'];
+  if (gameState === 'menu' && autoShowoffActions.includes(action)) {
+    enterShowoffStage();
+  }
   if (action === 'start') {
     // Phones cannot start the race from menu/showoff — only the Host laptop/TV starts once ALL are Ready!
     if (gameState === 'menu' || gameState === 'showoff') {
@@ -2800,7 +2926,17 @@ function handlePS5Action(slot, action) {
     ps5Modal?.classList.add('hidden');
     goToMenu();
   } else if (action === 'cam') {
-    cycleCameraForSlot(sIdx);
+    if (gameState === 'showoff') {
+      const order = ['front', 'rear', 'wide'];
+      const labels = { front: 'FRONT LINEUP', rear: 'REAR EXHAUST FLAMES', wide: 'WIDE OVERVIEW' };
+      const nextAngle = order[(order.indexOf(showroom.showoffAngle || 'front') + 1) % order.length];
+      showroom.setShowoffAngle(nextAngle);
+      syncShowoffAngleButtons(nextAngle);
+      audio.playUiClick();
+      hud.showToast('SHOW-OFF CAMERA', labels[nextAngle]);
+    } else {
+      cycleCameraForSlot(sIdx);
+    }
   } else if (action === 'shiftUp') {
     shiftUpForSlot(sIdx);
   } else if (action === 'shiftDown') {
@@ -2897,10 +3033,16 @@ function initPS5HostUI() {
         if (cnt > prevCount) {
           audio.playAchievementChime();
           const newest = [...slots.slice(0, humanPlayers)].filter(Boolean).pop();
-          hud.showToast('CONTROLLER CONNECTED', newest ? `${newest.name} (${cnt}/${humanPlayers})` : `${cnt}/${humanPlayers} Connected`);
+          if (cnt === humanPlayers && gameState === 'menu') {
+            enterShowoffStage();
+            hud.showToast(`ALL ${humanPlayers} CONNECTED`, 'SHOW-OFF STAGE LIVE!');
+          } else {
+            hud.showToast('CONTROLLER CONNECTED', newest ? `${newest.name} (${cnt}/${humanPlayers})` : `${cnt}/${humanPlayers} Connected`);
+          }
           broadcastPS5State();
         } else if (cnt < prevCount) {
           hud.showToast('CONTROLLER LEFT', `${cnt}/${humanPlayers} Connected`);
+          if (gameState === 'showoff') renderShowoffCards();
           broadcastPS5State();
         }
         prevCount = cnt;
@@ -2987,8 +3129,18 @@ function initPS5HostUI() {
     exitShowoffStage();
   });
   document.getElementById('btn-so-start')?.addEventListener('click', () => {
-    document.getElementById('ps5-showoff-hud')?.classList.add('hidden');
     startRace();
+  });
+  document.querySelectorAll('[data-so-angle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.playUiClick();
+      const angle = showroom.setShowoffAngle(btn.dataset.soAngle);
+      syncShowoffAngleButtons(angle);
+    });
+  });
+  document.getElementById('btn-so-qr')?.addEventListener('click', () => {
+    audio.playUiClick();
+    openModal(true);
   });
   document.getElementById('btn-so-neon')?.addEventListener('click', () => {
     audio.playUiClick();
@@ -3019,8 +3171,12 @@ function initPS5HostUI() {
     ps5Modal?.classList.add('hidden');
   });
   document.getElementById('btn-ps5-host-start')?.addEventListener('click', () => {
-    ps5Modal?.classList.add('hidden');
-    startRace();
+    if (gameState === 'menu') {
+      audio.playUiClick();
+      enterShowoffStage();
+    } else {
+      startRace();
+    }
   });
   document.getElementById('btn-ps5-host-stop')?.addEventListener('click', () => {
     if (ps5Host) ps5Host.stop();

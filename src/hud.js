@@ -1,4 +1,4 @@
-import { RACE_CONFIG } from './config.js';
+import { RACE_CONFIG } from './config.js?v=36';
 
 export function formatTime(sec) {
   if (!Number.isFinite(sec) || sec < 0) return '--:--.--';
@@ -101,6 +101,7 @@ export class HudManager {
       hazard: document.getElementById(`${p}-hazard`),
       wrong: document.getElementById(`${p}-wrong`),
       finish: document.getElementById(`${p}-finish`),
+      _cache: {},
     };
   }
 
@@ -122,6 +123,35 @@ export class HudManager {
     this.mmScale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanZ);
     this.mmOffX = (w - spanX * this.mmScale) * 0.5;
     this.mmOffY = (h - spanZ * this.mmScale) * 0.5;
+
+    // Pre-render static track spline once onto an offscreen canvas (saves ~90% minimap CPU per frame!)
+    const cache = document.createElement('canvas');
+    cache.width = w;
+    cache.height = h;
+    const cctx = cache.getContext('2d');
+    if (cctx && sts.length > 3) {
+      cctx.beginPath();
+      for (let i = 0; i < sts.length; i += 3) {
+        const pt = this._mapPt(sts[i].pos.x, sts[i].pos.z);
+        if (i === 0) cctx.moveTo(pt.x, pt.y);
+        else cctx.lineTo(pt.x, pt.y);
+      }
+      cctx.closePath();
+      cctx.strokeStyle = 'rgba(0,0,0,0.45)';
+      cctx.lineWidth = 9;
+      cctx.stroke();
+      cctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      cctx.lineWidth = 6;
+      cctx.stroke();
+      cctx.strokeStyle = 'rgba(255,255,255,0.78)';
+      cctx.lineWidth = 2;
+      cctx.stroke();
+
+      const s0 = this._mapPt(sts[0].pos.x, sts[0].pos.z);
+      cctx.fillStyle = '#e8b85a';
+      cctx.fillRect(s0.x - 4, s0.y - 2, 8, 4);
+    }
+    this.mmTrackCache = cache;
   }
 
   setTrack(newTrack) {
@@ -161,106 +191,134 @@ export class HudManager {
 
       const kmh = Math.abs(car.speed) * 3.6;
       const dispSpeed = this.units === 'mph' ? Math.round(kmh * 0.621371) : Math.round(kmh);
-      h.speed.textContent = dispSpeed;
-      if (h.speedUnit) h.speedUnit.textContent = this.units === 'mph' ? 'MPH' : 'KM/H';
+      const c = h._cache;
+      if (c.spd !== dispSpeed) { c.spd = dispSpeed; h.speed.textContent = dispSpeed; }
+      const unitStr = this.units === 'mph' ? 'MPH' : 'KM/H';
+      if (h.speedUnit && c.unit !== unitStr) { c.unit = unitStr; h.speedUnit.textContent = unitStr; }
       if (i === 0 && this.distEl) {
         const dKm = (car.distanceMeters || 0) / 1000;
-        this.distEl.textContent = this.units === 'mph'
+        const dStr = this.units === 'mph'
           ? `${(dKm * 0.621371).toFixed(2)} MI`
           : `${dKm.toFixed(2)} KM`;
+        if (c.dist !== dStr) { c.dist = dStr; this.distEl.textContent = dStr; }
       }
-      h.gear.textContent = car.gear;
-      h.pos.textContent = ordinals[car.place - 1] || `${car.place}TH`;
-      h.pos.classList.toggle('first', car.place === 1);
-      h.lap.textContent = `${Math.min(car.lap, totalLaps)}/${totalLaps}`;
-      h.timer.textContent = formatTime(car.finished ? car.finishTime : raceTime);
-      h.best.textContent = Number.isFinite(car.bestLapTime) ? formatTime(car.bestLapTime) : '--:--.--';
+      if (c.gear !== car.gear) { c.gear = car.gear; h.gear.textContent = car.gear; }
+      const posStr = ordinals[car.place - 1] || `${car.place}TH`;
+      if (c.pos !== posStr) {
+        c.pos = posStr;
+        h.pos.textContent = posStr;
+        h.pos.classList.toggle('first', car.place === 1);
+      }
+      const lapStr = `${Math.min(car.lap, totalLaps)}/${totalLaps}`;
+      if (c.lap !== lapStr) { c.lap = lapStr; h.lap.textContent = lapStr; }
+      const tStr = formatTime(car.finished ? car.finishTime : raceTime);
+      if (c.timer !== tStr) { c.timer = tStr; h.timer.textContent = tStr; }
+      const bStr = Number.isFinite(car.bestLapTime) ? formatTime(car.bestLapTime) : '--:--.--';
+      if (c.best !== bStr) { c.best = bStr; h.best.textContent = bStr; }
 
-      if (car.place === 1) {
-        h.gap.textContent = 'LEAD';
-        h.gap.classList.add('lead');
-      } else {
-        h.gap.textContent = `+${estGapSec.toFixed(2)}s`;
-        h.gap.classList.remove('lead');
+      const gapStr = car.place === 1 ? 'LEAD' : `+${estGapSec.toFixed(2)}s`;
+      if (c.gap !== gapStr) {
+        c.gap = gapStr;
+        h.gap.textContent = gapStr;
+        h.gap.classList.toggle('lead', car.place === 1);
       }
 
-      // Drive SVG arc tachometer & 5 shift-light LEDs
+      // Drive SVG arc tachometer & 5 shift-light LEDs (diff-cached!)
       const rpm = Math.max(0, Math.min(1, car.rpmNormalized));
       if (h.rpmArc) {
-        h.rpmArc.setAttribute('stroke-dashoffset', String((1 - rpm) * TACHO_ARC_LEN));
-        h.rpmArc.classList.toggle('redline', rpm > 0.87);
+        const dashOff = Math.round((1 - rpm) * TACHO_ARC_LEN * 10) / 10;
+        if (c.dashOff !== dashOff) {
+          c.dashOff = dashOff;
+          h.rpmArc.setAttribute('stroke-dashoffset', String(dashOff));
+        }
+        const isRed = rpm > 0.87;
+        if (c.isRed !== isRed) {
+          c.isRed = isRed;
+          h.rpmArc.classList.toggle('redline', isRed);
+        }
       }
       if (h.shiftLeds.length) {
         const thresholds = [0.58, 0.67, 0.76, 0.84, 0.91];
         const clsList = ['on-green', 'on-green', 'on-amber', 'on-amber', 'on-red'];
         for (let k = 0; k < h.shiftLeds.length; k++) {
-          h.shiftLeds[k].className = rpm >= thresholds[k] ? clsList[k] : '';
+          const nc = rpm >= thresholds[k] ? clsList[k] : '';
+          const ck = `led${k}`;
+          if (c[ck] !== nc) { c[ck] = nc; h.shiftLeds[k].className = nc; }
         }
       }
 
       if (h.turbo) {
-        h.turbo.style.width = `${Math.round(car.turboCharge * 100)}%`;
-        h.turbo.classList.toggle('firing', car.turboActive);
+        const tPct = Math.round(car.turboCharge * 100);
+        if (c.turboPct !== tPct) { c.turboPct = tPct; h.turbo.style.width = `${tPct}%`; }
+        const tFire = !!car.turboActive;
+        if (c.turboFire !== tFire) { c.turboFire = tFire; h.turbo.classList.toggle('firing', tFire); }
       }
       if (h.hp) {
         const hpPct = Math.round(Math.max(0, 1.0 - car.damage) * 100);
-        h.hp.style.width = `${hpPct}%`;
-        h.hp.classList.toggle('warn', hpPct <= 60 && hpPct > 30);
-        h.hp.classList.toggle('crit', hpPct <= 30);
-      }
-      if (h.flash) {
-        if (car.crashFlashTimer > 0.02) {
-          h.flash.className = 'damage-flash crash';
-          h.flash.style.opacity = Math.min(1, car.crashFlashTimer * 1.8).toFixed(2);
-        } else if (car.repairFlashTimer > 0.02) {
-          h.flash.className = 'damage-flash repair';
-          h.flash.style.opacity = Math.min(1, car.repairFlashTimer * 1.1).toFixed(2);
-        } else {
-          h.flash.className = 'damage-flash';
-          h.flash.style.opacity = '0';
+        if (c.hpPct !== hpPct) {
+          c.hpPct = hpPct;
+          h.hp.style.width = `${hpPct}%`;
+          h.hp.classList.toggle('warn', hpPct <= 60 && hpPct > 30);
+          h.hp.classList.toggle('crit', hpPct <= 30);
         }
       }
+      if (h.flash) {
+        let fCls = 'damage-flash';
+        let fOp = '0';
+        if (car.crashFlashTimer > 0.02) {
+          fCls = 'damage-flash crash';
+          fOp = Math.min(1, car.crashFlashTimer * 1.8).toFixed(2);
+        } else if (car.repairFlashTimer > 0.02) {
+          fCls = 'damage-flash repair';
+          fOp = Math.min(1, car.repairFlashTimer * 1.1).toFixed(2);
+        }
+        if (c.fCls !== fCls) { c.fCls = fCls; h.flash.className = fCls; }
+        if (c.fOp !== fOp) { c.fOp = fOp; h.flash.style.opacity = fOp; }
+      }
 
-      if (car.turboActive) {
-        h.drift.classList.add('active');
-        h.drift.classList.remove('slipstream');
-        h.drift.textContent = 'TURBO';
-      } else if ((car.slipstream || 0) > 0.25) {
-        h.drift.classList.add('active', 'slipstream');
-        h.drift.textContent = 'SLIPSTREAM';
-      } else {
-        h.drift.classList.remove('slipstream');
-        h.drift.classList.toggle('active', car.isDrifting || car.inputHandbrake);
-        h.drift.textContent = car.inputHandbrake ? 'HANDBRAKE' : 'DRIFT';
+      const dMode = car.turboActive ? 'TURBO' : ((car.slipstream || 0) > 0.25 ? 'SLIPSTREAM' : (car.inputHandbrake ? 'HANDBRAKE' : (car.isDrifting ? 'DRIFT' : '')));
+      if (c.dMode !== dMode) {
+        c.dMode = dMode;
+        if (dMode === 'TURBO') {
+          h.drift.classList.add('active');
+          h.drift.classList.remove('slipstream');
+          h.drift.textContent = 'TURBO';
+        } else if (dMode === 'SLIPSTREAM') {
+          h.drift.classList.add('active', 'slipstream');
+          h.drift.textContent = 'SLIPSTREAM';
+        } else {
+          h.drift.classList.remove('slipstream');
+          h.drift.classList.toggle('active', dMode.length > 0);
+          h.drift.textContent = dMode || 'DRIFT';
+        }
       }
 
       if (h.hazard) {
-        if (car.repairFlashTimer > 0.1) {
-          h.hazard.textContent = 'REPAIRED';
-          h.hazard.classList.remove('boost');
-          h.hazard.classList.add('repair', 'active');
-        } else if (car.oilSlipTimer > 0) {
-          h.hazard.textContent = 'OIL SLICK';
-          h.hazard.classList.remove('boost', 'repair');
-          h.hazard.classList.add('active');
-        } else if (car.padBoostTimer > 0) {
-          h.hazard.textContent = 'BOOST PAD';
-          h.hazard.classList.remove('repair');
-          h.hazard.classList.add('boost', 'active');
-        } else if (car.damage >= 0.45) {
-          h.hazard.textContent = 'DAMAGED';
-          h.hazard.classList.remove('boost', 'repair');
-          h.hazard.classList.add('active');
-        } else {
-          h.hazard.classList.remove('active', 'boost', 'repair');
+        const hzKey = car.repairFlashTimer > 0.1 ? 'REPAIRED' : (car.oilSlipTimer > 0 ? 'OIL SLICK' : (car.padBoostTimer > 0 ? 'BOOST PAD' : (car.damage >= 0.45 ? 'DAMAGED' : '')));
+        if (c.hzKey !== hzKey) {
+          c.hzKey = hzKey;
+          if (!hzKey) {
+            h.hazard.classList.remove('active', 'boost', 'repair');
+          } else {
+            h.hazard.textContent = hzKey;
+            h.hazard.classList.toggle('repair', hzKey === 'REPAIRED');
+            h.hazard.classList.toggle('boost', hzKey === 'BOOST PAD');
+            h.hazard.classList.add('active');
+          }
         }
       }
-      h.wrong.classList.toggle('active', car.wrongWay);
-      h.finish.classList.toggle('active', car.finished);
+      const ww = !!car.wrongWay;
+      if (c.ww !== ww) { c.ww = ww; h.wrong.classList.toggle('active', ww); }
+      const fin = !!car.finished;
+      if (c.fin !== fin) { c.fin = fin; h.finish.classList.toggle('active', fin); }
     }
 
     if (this.fpsEl) {
-      this.fpsEl.textContent = `${Math.round(fps)} FPS · ${qualityLabel.toUpperCase()}`;
+      const fpsStr = `${Math.round(fps)} FPS · ${qualityLabel.toUpperCase()}`;
+      if (this._lastFpsStr !== fpsStr) {
+        this._lastFpsStr = fpsStr;
+        this.fpsEl.textContent = fpsStr;
+      }
     }
 
     this._drawMinimap(cars);
@@ -273,27 +331,9 @@ export class HudManager {
     const h = this.minimapCanvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    ctx.beginPath();
-    const sts = this.track.stations;
-    for (let i = 0; i < sts.length; i += 3) {
-      const pt = this._mapPt(sts[i].pos.x, sts[i].pos.z);
-      if (i === 0) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
+    if (this.mmTrackCache) {
+      ctx.drawImage(this.mmTrackCache, 0, 0);
     }
-    ctx.closePath();
-    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-    ctx.lineWidth = 9;
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = 6;
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.78)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    const s0 = this._mapPt(sts[0].pos.x, sts[0].pos.z);
-    ctx.fillStyle = '#e8b85a';
-    ctx.fillRect(s0.x - 4, s0.y - 2, 8, 4);
 
     const playerColors = ['#e63946', '#2ea8ff', '#22c55e', '#f59e0b'];
     for (let i = cars.length - 1; i >= 0; i--) {
