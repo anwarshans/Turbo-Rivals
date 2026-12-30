@@ -2565,7 +2565,44 @@ body.touch-active .status-chips {
   }
 }
 
-/* Compact phone landscape polish */
+/* =====================================================================
+   MOBILE FULLSCREEN, SAFE-AREA TOUCH POLISH & ZERO-LAG VIEWPORT
+   ===================================================================== */
+@media (max-width: 960px), (pointer: coarse) {
+  html, body {
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #game-canvas {
+    width: 100vw !important;
+    height: 100dvh !important;
+    touch-action: none;
+  }
+  .touch-controls {
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    touch-action: none;
+  }
+  .tc-pad, .tc-steer-btn, .tc-pedal, .tc-action,
+  button, .seg-btns button, .car-btn {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tc-steer-btn { min-width: 60px; min-height: 60px; }
+  .tc-action { min-width: 58px; min-height: 44px; }
+  .tc-pedal.gas { min-width: 64px; min-height: 88px; }
+  .tc-pedal.brake { min-width: 56px; min-height: 66px; }
+  .overlay-screen {
+    height: 100dvh;
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+}
 @media (max-height: 460px) and (orientation: landscape) {
   .tc-steer-btn { width: 62px; height: 62px; }
   .tc-pedal.gas { width: 66px; height: 86px; }
