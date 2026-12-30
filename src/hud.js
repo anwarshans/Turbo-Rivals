@@ -8,6 +8,8 @@ export function formatTime(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
 }
 
+const TACHO_ARC_LEN = 260;
+
 export class HudManager {
   constructor(track) {
     this.track = track;
@@ -18,12 +20,15 @@ export class HudManager {
     this.minimapCanvas = document.getElementById('minimap-canvas');
     this.minimapCtx = this.minimapCanvas ? this.minimapCanvas.getContext('2d') : null;
     this.fpsEl = document.getElementById('fps-badge');
+    this.countdownWrap = document.getElementById('countdown-wrap');
     this.countdownEl = document.getElementById('countdown-banner');
+    this.gantryPods = Array.from(document.querySelectorAll('#start-gantry-lights .g-pod'));
     this._precomputeMinimap();
   }
 
   _bindPlayer(i) {
     const p = `p${i + 1}`;
+    const ledContainer = document.getElementById(`${p}-shift-leds`);
     return {
       pos: document.getElementById(`${p}-pos`),
       lap: document.getElementById(`${p}-lap`),
@@ -32,7 +37,8 @@ export class HudManager {
       best: document.getElementById(`${p}-best`),
       speed: document.getElementById(`${p}-speed`),
       gear: document.getElementById(`${p}-gear`),
-      rpm: document.getElementById(`${p}-rpm`),
+      rpmArc: document.getElementById(`${p}-rpm-arc`),
+      shiftLeds: ledContainer ? Array.from(ledContainer.querySelectorAll('span')) : [],
       turbo: document.getElementById(`${p}-turbo`),
       hp: document.getElementById(`${p}-hp`),
       flash: document.getElementById(`${p}-flash`),
@@ -54,8 +60,8 @@ export class HudManager {
     }
     this.mmBounds = { minX, maxX, minZ, maxZ };
     const pad = 16;
-    const w = this.minimapCanvas ? this.minimapCanvas.width : 150;
-    const h = this.minimapCanvas ? this.minimapCanvas.height : 120;
+    const w = this.minimapCanvas ? this.minimapCanvas.width : 156;
+    const h = this.minimapCanvas ? this.minimapCanvas.height : 118;
     const spanX = maxX - minX;
     const spanZ = maxZ - minZ;
     this.mmScale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanZ);
@@ -71,7 +77,6 @@ export class HudManager {
   }
 
   update(cars, raceTime, fps, qualityLabel, totalLaps = RACE_CONFIG.totalLaps, humanCount = 2) {
-    // Rank ALL cars (players + NPCs) cleanly by total race progress
     const ranked = [...cars].sort((a, b) => {
       if (a.finished && b.finished) return a.finishTime - b.finishTime;
       if (a.finished) return -1;
@@ -103,17 +108,27 @@ export class HudManager {
       h.best.textContent = Number.isFinite(car.bestLapTime) ? formatTime(car.bestLapTime) : '--:--.--';
 
       if (car.place === 1) {
-        h.gap.textContent = estGapSec < 0.05 ? 'LEAD' : 'LEAD';
+        h.gap.textContent = 'LEAD';
         h.gap.classList.add('lead');
       } else {
         h.gap.textContent = `+${estGapSec.toFixed(2)}s`;
         h.gap.classList.remove('lead');
       }
 
-      if (h.rpm) {
-        h.rpm.style.width = `${Math.round(Math.min(1, car.rpmNormalized) * 100)}%`;
-        h.rpm.classList.toggle('redline', car.rpmNormalized > 0.86);
+      // Drive SVG arc tachometer & 5 shift-light LEDs
+      const rpm = Math.max(0, Math.min(1, car.rpmNormalized));
+      if (h.rpmArc) {
+        h.rpmArc.setAttribute('stroke-dashoffset', String((1 - rpm) * TACHO_ARC_LEN));
+        h.rpmArc.classList.toggle('redline', rpm > 0.87);
       }
+      if (h.shiftLeds.length) {
+        const thresholds = [0.58, 0.67, 0.76, 0.84, 0.91];
+        const clsList = ['on-green', 'on-green', 'on-amber', 'on-amber', 'on-red'];
+        for (let k = 0; k < h.shiftLeds.length; k++) {
+          h.shiftLeds[k].className = rpm >= thresholds[k] ? clsList[k] : '';
+        }
+      }
+
       if (h.turbo) {
         h.turbo.style.width = `${Math.round(car.turboCharge * 100)}%`;
         h.turbo.classList.toggle('firing', car.turboActive);
@@ -139,7 +154,7 @@ export class HudManager {
 
       if (car.turboActive) {
         h.drift.classList.add('active');
-        h.drift.textContent = 'TURBO!';
+        h.drift.textContent = 'TURBO';
       } else {
         h.drift.classList.toggle('active', car.isDrifting || car.inputHandbrake);
         h.drift.textContent = car.inputHandbrake ? 'HANDBRAKE' : 'DRIFT';
@@ -147,19 +162,19 @@ export class HudManager {
 
       if (h.hazard) {
         if (car.repairFlashTimer > 0.1) {
-          h.hazard.textContent = 'REPAIRED! FULL SPEED';
+          h.hazard.textContent = 'REPAIRED';
           h.hazard.classList.remove('boost');
           h.hazard.classList.add('repair', 'active');
         } else if (car.oilSlipTimer > 0) {
-          h.hazard.textContent = 'OIL SLICK!';
+          h.hazard.textContent = 'OIL SLICK';
           h.hazard.classList.remove('boost', 'repair');
           h.hazard.classList.add('active');
         } else if (car.padBoostTimer > 0) {
-          h.hazard.textContent = 'SPEED BOOST!';
+          h.hazard.textContent = 'BOOST PAD';
           h.hazard.classList.remove('repair');
           h.hazard.classList.add('boost', 'active');
         } else if (car.damage >= 0.45) {
-          h.hazard.textContent = 'DAMAGED! FIND REPAIR +';
+          h.hazard.textContent = 'DAMAGED';
           h.hazard.classList.remove('boost', 'repair');
           h.hazard.classList.add('active');
         } else {
@@ -184,7 +199,6 @@ export class HudManager {
     const h = this.minimapCanvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Subtle track silhouette
     ctx.beginPath();
     const sts = this.track.stations;
     for (let i = 0; i < sts.length; i += 3) {
@@ -193,40 +207,55 @@ export class HudManager {
       else ctx.lineTo(pt.x, pt.y);
     }
     ctx.closePath();
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = 7;
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 9;
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.78)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Start line marker
     const s0 = this._mapPt(sts[0].pos.x, sts[0].pos.z);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#e8b85a';
     ctx.fillRect(s0.x - 4, s0.y - 2, 8, 4);
 
-    // Draw all cars (NPCs first, then human players on top for instant readability)
     for (let i = cars.length - 1; i >= 0; i--) {
       const c = cars[i];
       const pt = this._mapPt(c.x, c.z);
       const isHuman = i < 2 && c.isHuman !== false;
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(-c.yaw);
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, isHuman ? 5.2 : 3.8, 0, Math.PI * 2);
-      ctx.fillStyle = i === 0 ? '#ff3b30' : (isHuman ? '#00a2ff' : '#ffd23f');
+      ctx.moveTo(0, isHuman ? 6.5 : 4.6);
+      ctx.lineTo(isHuman ? 4.4 : 3.2, isHuman ? -4.5 : -3.2);
+      ctx.lineTo(- (isHuman ? 4.4 : 3.2), isHuman ? -4.5 : -3.2);
+      ctx.closePath();
+      ctx.fillStyle = i === 0 ? '#e63946' : (isHuman ? '#2ea8ff' : '#ffd23f');
       ctx.fill();
-      ctx.lineWidth = isHuman ? 1.6 : 1.0;
+      ctx.lineWidth = 1.2;
       ctx.strokeStyle = '#ffffff';
       ctx.stroke();
+      ctx.restore();
     }
   }
 
-  setCountdown(text, cls = '') {
+  setCountdown(text, cls = '', redLights = 0, greenGo = false) {
     if (!this.countdownEl) return;
     if (!text) {
+      this.countdownWrap?.classList.remove('active');
       this.countdownEl.classList.remove('active', 'go');
+      this.gantryPods.forEach((p) => p.classList.remove('red', 'green'));
       return;
     }
+    this.countdownWrap?.classList.add('active');
     this.countdownEl.textContent = text;
     this.countdownEl.className = `countdown-banner active ${cls}`;
+    this.gantryPods.forEach((pod, idx) => {
+      pod.classList.toggle('green', !!greenGo);
+      pod.classList.toggle('red', !greenGo && idx < redLights);
+    });
   }
 }

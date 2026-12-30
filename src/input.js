@@ -37,6 +37,12 @@ export class InputManager {
     this.bindings = this._loadBindings();
     this.p1 = { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false };
     this.p2 = { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false };
+    this.touchP1 = { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false };
+    this.touchActive = false;
+    this.autoGas = false;
+    try {
+      this.autoGas = localStorage.getItem('vale_autogas_v1') === '1';
+    } catch {}
     this.onPause = null;
     this.onRestart = null;
     this.onAnyStart = null;
@@ -93,6 +99,7 @@ export class InputManager {
 
     this._onBlur = () => {
       this.keys.clear();
+      this.clearTouch();
       this._updateStates();
     };
 
@@ -151,11 +158,65 @@ export class InputManager {
     }
   }
 
+  setTouchAction(action, value) {
+    if (!(action in this.touchP1)) return;
+    if (action === 'handbrake' || action === 'turbo') {
+      this.touchP1[action] = !!value;
+    } else {
+      const n = Number(value);
+      this.touchP1[action] = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0;
+    }
+  }
+
+  /**
+   * Proportional analog steering axis in [-1, +1]:
+   *   +1 = full left, -1 = full right, 0 = neutral
+   */
+  setTouchSteer(axis) {
+    const a = Number.isFinite(axis) ? Math.max(-1, Math.min(1, axis)) : 0;
+    this.touchP1.left = a > 0 ? a : 0;
+    this.touchP1.right = a < 0 ? -a : 0;
+  }
+
+  clearTouch() {
+    this.touchP1.throttle = 0;
+    this.touchP1.brake = 0;
+    this.touchP1.left = 0;
+    this.touchP1.right = 0;
+    this.touchP1.handbrake = false;
+    this.touchP1.turbo = false;
+  }
+
+  setAutoGas(enabled) {
+    this.autoGas = !!enabled;
+    try {
+      localStorage.setItem('vale_autogas_v1', this.autoGas ? '1' : '0');
+    } catch {}
+  }
+
+  setTouchActive(active) {
+    this.touchActive = !!active;
+    if (!this.touchActive) this.clearTouch();
+  }
+
   getPlayerInput(index) {
     if (this.locked) {
       return { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false };
     }
-    return index === 0 ? this.p1 : this.p2;
+    if (index !== 0) return this.p2;
+
+    const kb = this.p1;
+    const t = this.touchP1;
+    const brake = Math.max(kb.brake, t.brake);
+    const autoThrottle = (this.touchActive && this.autoGas && brake < 0.1) ? 1 : 0;
+    return {
+      throttle: Math.max(kb.throttle, t.throttle, autoThrottle),
+      brake,
+      left: Math.max(kb.left, t.left),
+      right: Math.max(kb.right, t.right),
+      handbrake: kb.handbrake || t.handbrake,
+      turbo: kb.turbo || t.turbo,
+    };
   }
 
   dispose() {

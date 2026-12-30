@@ -14,6 +14,16 @@ export class SplitScreenPostProcess {
   constructor(renderer, sunDirection = [-0.62, 0.29, -0.73]) {
     this.renderer = renderer;
     this.sunDir = new THREE.Vector3(...sunDirection).normalize();
+    this.useHalfFloat = !!renderer.capabilities.isWebGL2;
+
+    // Pre-allocated scratch objects to eliminate per-frame GC allocations
+    this._currVP = new THREE.Matrix4();
+    this._currMVP = new THREE.Matrix4();
+    this._sunWorld = new THREE.Vector3();
+    this._sunNDC = new THREE.Vector3();
+    this._camFwd = new THREE.Vector3();
+    this._exProj = new THREE.Vector3();
+    this._oldClear = new THREE.Color();
 
     this.quadScene = new THREE.Scene();
     this.quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -75,6 +85,7 @@ export class SplitScreenPostProcess {
         uPrevVP: { value: new THREE.Matrix4() },
         uCameraNear: { value: 0.35 },
         uCameraFar: { value: 1400.0 },
+        uTurboIntensity: { value: 0.0 },
       },
       depthTest: false,
       depthWrite: false,
@@ -105,6 +116,7 @@ export class SplitScreenPostProcess {
         uniform mat4 uPrevVP;
         uniform float uCameraNear;
         uniform float uCameraFar;
+        uniform float uTurboIntensity;
         varying vec2 vUv;
 
         float linearizeDepth(float d) {
@@ -263,9 +275,16 @@ export class SplitScreenPostProcess {
           col = mix(col, col * vec3(0.98, 1.0, 1.03), (1.0 - luma) * 0.08);
           col = mix(col, col * vec3(1.04, 1.01, 0.97), luma * 0.10);
 
-          // Gentle edge vignette so split-screen divider frames cleanly
+          // Cinema-grade edge turbo sheen when boost is firing
           vec2 vigUv = (vUv - 0.5) * vec2(1.0, 1.06);
-          float vig = smoothstep(0.92, 0.38, length(vigUv));
+          float radDist = length(vigUv);
+          if (uTurboIntensity > 0.01) {
+            float edge = smoothstep(0.32, 0.78, radDist);
+            col += vec3(0.08, 0.42, 0.55) * edge * uTurboIntensity * 0.22;
+          }
+
+          // Gentle edge vignette so split-screen divider frames cleanly
+          float vig = smoothstep(0.92, 0.38, radDist);
           col *= mix(0.88, 1.0, vig);
 
           // Linear -> sRGB encoding
@@ -283,7 +302,7 @@ export class SplitScreenPostProcess {
     const colorRT = new THREE.WebGLRenderTarget(w, h, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
-      type: THREE.HalfFloatType,
+      type: this.useHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
       depthBuffer: true,
       stencilBuffer: false,
     });
@@ -321,6 +340,11 @@ export class SplitScreenPostProcess {
     }
   }
 
+  setSunDirection(dirVec) {
+    if (dirVec && dirVec.isVector3) this.sunDir.copy(dirVec).normalize();
+    else if (Array.isArray(dirVec)) this.sunDir.set(...dirVec).normalize();
+  }
+
   /**
    * Renders one split-screen viewport with color, depth, per-object velocity, and full composite pass.
    */
@@ -334,6 +358,7 @@ export class SplitScreenPostProcess {
     quality,
     time,
     cameraSpeedNorm,
+    turboIntensity = 0.0,
   }) {
     const renderer = this.renderer;
     const set = this.viewports[vpIndex];
@@ -351,7 +376,7 @@ export class SplitScreenPostProcess {
     // 2. Per-object velocity buffer pass (ONLY dynamic cars & spinning wheels for ultra-fast split-screen!)
     // Ensure camera matrixWorldInverse is fresh BEFORE computing currVP (fixes 1-frame ghost smear!)
     camera.updateMatrixWorld(true);
-    const currVP = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const currVP = this._currVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (!set.hasPrevVP) {
       set.prevVP.copy(currVP);
       set.hasPrevVP = true;
@@ -360,7 +385,7 @@ export class SplitScreenPostProcess {
     if (quality.motionBlur && cameraSpeedNorm > 0.04 && dynamicMeshes && dynamicMeshes.length > 0) {
       renderer.setRenderTarget(set.velocityRT);
       renderer.setViewport(0, 0, set.velocityRT.width, set.velocityRT.height);
-      const oldClear = renderer.getClearColor(new THREE.Color());
+      const oldClear = renderer.getClearColor(this._oldClear);
       const oldAlpha = renderer.getClearAlpha();
       renderer.setClearColor(0x808000, 1.0); // (0.5, 0.5, 0) = zero velocity, background flag
       renderer.clear(true, true, false);
@@ -388,9 +413,12 @@ export class SplitScreenPostProcess {
       const savedMats = [];
       for (const m of dynamicMeshes) {
         if (!m.visible) continue;
-        const currMVP = new THREE.Matrix4().multiplyMatrices(currVP, m.matrixWorld);
-        const prevMVP = set.prevCarMatrices.get(m.uuid) || currMVP.clone();
-        set.prevCarMatrices.set(m.uuid, currMVP.clone());
+        this._currMVP.multiplyMatrices(currVP, m.matrixWorld);
+        let prevMat = set.prevCarMatrices.get(m.uuid);
+        if (!prevMat) {
+          prevMat = this._currMVP.clone();
+          set.prevCarMatrices.set(m.uuid, prevMat);
+        }
 
         let vMat = m.userData.__velocityMat;
         if (!vMat) {
@@ -398,7 +426,8 @@ export class SplitScreenPostProcess {
           vMat.uniforms = { uPrevMVP: { value: new THREE.Matrix4() } };
           m.userData.__velocityMat = vMat;
         }
-        vMat.uniforms.uPrevMVP.value.copy(prevMVP);
+        vMat.uniforms.uPrevMVP.value.copy(prevMat);
+        prevMat.copy(this._currMVP);
         savedMats.push([m, m.material]);
         m.material = vMat;
       }
@@ -415,12 +444,12 @@ export class SplitScreenPostProcess {
       renderer.setClearColor(oldClear, oldAlpha);
     }
 
-    // 3. Project sun direction to viewport UV for God Rays
-    const sunWorld = camera.position.clone().addScaledVector(this.sunDir, 500);
-    const sunNDC = sunWorld.clone().project(camera);
+    // 3. Project sun direction to viewport UV for God Rays (zero allocation)
+    const sunWorld = this._sunWorld.copy(camera.position).addScaledVector(this.sunDir, 500);
+    const sunNDC = this._sunNDC.copy(sunWorld).project(camera);
     const sunUVx = sunNDC.x * 0.5 + 0.5;
     const sunUVy = sunNDC.y * 0.5 + 0.5;
-    const camFwd = new THREE.Vector3();
+    const camFwd = this._camFwd;
     camera.getWorldDirection(camFwd);
     const facingSun = Math.max(0, camFwd.dot(this.sunDir));
     const edgeFade = Math.max(
@@ -434,7 +463,7 @@ export class SplitScreenPostProcess {
     for (let i = 0; i < 2; i++) {
       if (exhaustWorldPositions && exhaustWorldPositions[i]) {
         const ex = exhaustWorldPositions[i];
-        const p = ex.pos.clone().project(camera);
+        const p = this._exProj.copy(ex.pos).project(camera);
         if (p.z > 0 && p.z < 1 && Math.abs(p.x) < 1.15 && Math.abs(p.y) < 1.15) {
           const distFade = Math.max(0, 1.0 - camera.position.distanceTo(ex.pos) / 48.0);
           uEx[i].value.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5, ex.intensity * distFade);
@@ -467,6 +496,7 @@ export class SplitScreenPostProcess {
     u.uPrevVP.value.copy(set.prevVP);
     u.uCameraNear.value = camera.near;
     u.uCameraFar.value = camera.far;
+    u.uTurboIntensity.value = turboIntensity;
 
     renderer.setRenderTarget(null);
     renderer.setScissorTest(true);

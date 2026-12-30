@@ -26,6 +26,9 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
   // --- 1. HIGH-QUALITY CITY DISTRICTS ---
   const towerMatA = new THREE.MeshPhysicalMaterial({
     map: textures.glassTowerA,
+    emissive: 0xffe4b5,
+    emissiveMap: textures.glassTowerA,
+    emissiveIntensity: 0.14,
     roughness: 0.14,
     metalness: 0.65,
     clearcoat: 1.0,
@@ -33,6 +36,9 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
   });
   const towerMatB = new THREE.MeshPhysicalMaterial({
     map: textures.glassTowerB,
+    emissive: 0xd8ecff,
+    emissiveMap: textures.glassTowerB,
+    emissiveIntensity: 0.14,
     roughness: 0.16,
     metalness: 0.62,
     clearcoat: 1.0,
@@ -59,71 +65,67 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
     cityMats.forEach((m) => csm.setupMaterial(m));
   }
 
+  // INSTANCED architectural city matrix buckets (slashes ~350 draw calls down to ~13!)
+  const cityBuckets = {
+    towerA: [], towerB: [],
+    facade0: [], facade1: [], facade2: [],
+    crowns: [],
+    neon0: [], neon1: [], neon2: [], neon3: [],
+    spires: [], hvacs: [],
+    awningsRed: [], awningsBlue: [],
+    plazas: [],
+  };
+  const neonMats = neonSigns.map((col) => new THREE.MeshBasicMaterial({ color: col }));
+  const awningRedMat = new THREE.MeshStandardMaterial({ color: 0xc2352c, roughness: 0.75 });
+  const awningBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4f8a, roughness: 0.75 });
+
+  const _m = new THREE.Matrix4();
+  const _q = new THREE.Quaternion();
+  const _yAxis = new THREE.Vector3(0, 1, 0);
+  const _pos = new THREE.Vector3();
+  const _scl = new THREE.Vector3();
+  const _localMat = new THREE.Matrix4();
+  const _parentMat = new THREE.Matrix4();
+
+  function pushBox(bucket, parentX, parentY, parentZ, parentYaw, lx, ly, lz, sx, sy, sz, rx = 0) {
+    _q.setFromAxisAngle(_yAxis, parentYaw);
+    _pos.set(parentX, parentY, parentZ);
+    _scl.set(1, 1, 1);
+    _parentMat.compose(_pos, _q, _scl);
+
+    const lq = rx ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), rx) : new THREE.Quaternion();
+    _localMat.compose(new THREE.Vector3(lx, ly, lz), lq, new THREE.Vector3(sx, sy, sz));
+    _m.multiplyMatrices(_parentMat, _localMat);
+    bucket.push(_m.clone());
+  }
+
   function addBuilding(x, y, z, w, h, d, yaw, isTower, variantIdx) {
-    const bGroup = new THREE.Group();
-    bGroup.position.set(x, y, z);
-    bGroup.rotation.y = yaw;
+    const bodyBucket = isTower
+      ? (variantIdx % 2 === 0 ? cityBuckets.towerA : cityBuckets.towerB)
+      : cityBuckets[`facade${variantIdx % 3}`];
 
-    const mat = isTower
-      ? (variantIdx % 2 === 0 ? towerMatA : towerMatB)
-      : cityMats[variantIdx % cityMats.length];
-
-    // Main architectural block sunk gently into hillside so no floating corners
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h + 10, d), mat);
-    body.position.y = (h - 10) * 0.5;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    bGroup.add(body);
-
-    // Rooftop architectural crown / parapet
-    const crown = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.9, d + 0.6), roofDarkMat);
-    crown.position.y = h + 0.3;
-    bGroup.add(crown);
+    pushBox(bodyBucket, x, y, z, yaw, 0, (h - 10) * 0.5, 0, w, h + 10, d);
+    pushBox(cityBuckets.crowns, x, y, z, yaw, 0, h + 0.3, 0, w + 0.6, 0.9, d + 0.6);
 
     if (isTower) {
-      // Stepped skyscraper setback tier + glowing rooftop beacon / mechanical penthouse
       const topH = 4 + rand() * 8;
-      const setback = new THREE.Mesh(new THREE.BoxGeometry(w * 0.68, topH, d * 0.68), mat);
-      setback.position.y = h + topH * 0.5;
-      bGroup.add(setback);
-
-      const accentMat = new THREE.MeshBasicMaterial({ color: neonSigns[variantIdx % neonSigns.length] });
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 0.55, d * 0.72), accentMat);
-      strip.position.y = h + topH - 0.5;
-      bGroup.add(strip);
-
-      // Spire antenna
+      pushBox(bodyBucket, x, y, z, yaw, 0, h + topH * 0.5, 0, w * 0.68, topH, d * 0.68);
+      pushBox(cityBuckets[`neon${variantIdx % 4}`], x, y, z, yaw, 0, h + topH - 0.5, 0, w * 0.72, 0.55, d * 0.72);
       if (rand() > 0.45) {
-        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.35, 11, 6), roofDarkMat);
-        spire.position.y = h + topH + 5.5;
-        bGroup.add(spire);
+        pushBox(cityBuckets.spires, x, y, z, yaw, 0, h + topH + 5.5, 0, 0.45, 11, 0.45);
       }
     } else {
-      // Rooftop HVAC box + café awning band
-      const hvac = new THREE.Mesh(new THREE.BoxGeometry(w * 0.32, 1.8, d * 0.28), roofDarkMat);
-      hvac.position.set(w * 0.14, h + 1.1, -d * 0.1);
-      bGroup.add(hvac);
-
-      const awningMat = new THREE.MeshStandardMaterial({
-        color: variantIdx % 2 === 0 ? 0xc2352c : 0x1d4f8a,
-        roughness: 0.75,
-      });
-      const awning = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.35, 1.9), awningMat);
-      awning.position.set(0, 4.2, d * 0.5 + 0.7);
-      awning.rotation.x = 0.22;
-      bGroup.add(awning);
+      pushBox(cityBuckets.hvacs, x, y, z, yaw, w * 0.14, h + 1.1, -d * 0.1, w * 0.32, 1.8, d * 0.28);
+      const awnBucket = variantIdx % 2 === 0 ? cityBuckets.awningsRed : cityBuckets.awningsBlue;
+      pushBox(awnBucket, x, y, z, yaw, 0, 4.2, d * 0.5 + 0.7, w + 0.4, 0.35, 1.9, 0.22);
     }
-
-    group.add(bGroup);
   }
 
   // City Zone 1: Eastern Boulevard City District (outer & inner high-quality urban avenues!)
   const cityRanges = [
     { start: 48, end: 132, side: 1, step: 11, plaza: true },
     { start: 64, end: 118, side: -1, step: 15, plaza: false },
-    // City Zone 2: Western Harbourfront Skyline behind the fast esses!
     { start: 292, end: 360, side: 1, step: 12, plaza: true },
-    // Paddock skyline behind start grandstands
     { start: 392, end: 416, side: 1, step: 14, plaza: false },
   ];
 
@@ -132,21 +134,17 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
     for (let i = zr.start; i <= zr.end; i += zr.step) {
       const st = track.stations[i % track.samples];
       const yaw = Math.atan2(st.tangent.x, st.tangent.z);
-      const isFrontRow = true;
       const distOut = barrierHalfW + (zr.plaza ? 14.5 : 22) + rand() * 5;
       const p = st.pos.clone().addScaledVector(st.right, zr.side * distOut);
 
-      // Paved urban sidewalk plaza fronting the trackside buildings
       if (zr.plaza) {
-        const slab = new THREE.Mesh(new THREE.BoxGeometry(11.5, 1.2, 22), plazaMat);
-        slab.position.set(
+        pushBox(
+          cityBuckets.plazas,
           st.pos.x + st.right.x * zr.side * (barrierHalfW + 6.5),
           st.pos.y - 0.5,
-          st.pos.z + st.right.z * zr.side * (barrierHalfW + 6.5)
+          st.pos.z + st.right.z * zr.side * (barrierHalfW + 6.5),
+          yaw, 0, 0, 0, 11.5, 1.2, 22
         );
-        slab.rotation.y = yaw;
-        slab.receiveShadow = true;
-        group.add(slab);
       }
 
       const isTower = rand() < 0.34;
@@ -155,14 +153,43 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
       const h = isTower ? 36 + rand() * 34 : 13 + rand() * 14;
       addBuilding(p.x, st.pos.y, p.z, w, h, d, yaw + Math.PI * 0.5 * zr.side, isTower, bIdx++);
 
-      // Second skyline row for genuine layered city depth!
-      if (isFrontRow && rand() < 0.72) {
+      if (rand() < 0.72) {
         const p2 = st.pos.clone().addScaledVector(st.right, zr.side * (distOut + 22 + rand() * 12));
         const h2 = 34 + rand() * 42;
         addBuilding(p2.x, st.pos.y - 1.0, p2.z, 15 + rand() * 8, h2, 15 + rand() * 8, yaw, true, bIdx++);
       }
     }
   }
+
+  // Build instanced city meshes (unit BoxGeometry / CylinderGeometry scaled per instance)
+  const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const spireGeo = new THREE.CylinderGeometry(0.26, 0.75, 1, 6);
+  const cityShadowIMs = [];
+
+  function flushBucket(bucket, mat, geo = unitBoxGeo, castSh = false, recvSh = false) {
+    if (!bucket.length) return null;
+    const im = new THREE.InstancedMesh(geo, mat, bucket.length);
+    for (let i = 0; i < bucket.length; i++) im.setMatrixAt(i, bucket[i]);
+    im.castShadow = castSh;
+    im.receiveShadow = recvSh;
+    im.frustumCulled = false;
+    group.add(im);
+    if (castSh) cityShadowIMs.push(im);
+    return im;
+  }
+
+  flushBucket(cityBuckets.towerA, towerMatA, unitBoxGeo, true, true);
+  flushBucket(cityBuckets.towerB, towerMatB, unitBoxGeo, true, true);
+  flushBucket(cityBuckets.facade0, cityMats[0], unitBoxGeo, true, true);
+  flushBucket(cityBuckets.facade1, cityMats[1], unitBoxGeo, true, true);
+  flushBucket(cityBuckets.facade2, cityMats[2], unitBoxGeo, true, true);
+  flushBucket(cityBuckets.crowns, roofDarkMat, unitBoxGeo, false, true);
+  flushBucket(cityBuckets.hvacs, roofDarkMat, unitBoxGeo, false, false);
+  flushBucket(cityBuckets.spires, roofDarkMat, spireGeo, false, false);
+  flushBucket(cityBuckets.awningsRed, awningRedMat, unitBoxGeo, false, false);
+  flushBucket(cityBuckets.awningsBlue, awningBlueMat, unitBoxGeo, false, false);
+  flushBucket(cityBuckets.plazas, plazaMat, unitBoxGeo, false, true);
+  neonMats.forEach((nm, i) => flushBucket(cityBuckets[`neon${i}`], nm, unitBoxGeo, false, false));
 
   // --- 2. LOTS OF ANIMATED CHEERING 3D SPECTATORS ---
   const fanPositions = [];
@@ -470,53 +497,109 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
   }
 
   let crowdCheerLevel = 0;
+  let crowdAccum = 0;
+  let activeFanCount = nFans;
+
+  // Initialize all fan poses once so distant/static fans sit cleanly right on frame 1
+  for (let i = 0; i < nFans; i++) {
+    const f = fanPositions[i];
+    dummy.position.set(f.x, f.y + 0.56, f.z);
+    dummy.rotation.set(0, f.yaw, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    fanTorsos.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(f.x, f.y + 1.12, f.z);
+    dummy.updateMatrix();
+    fanHeads.setMatrixAt(i, dummy.matrix);
+    const cosY = Math.cos(f.yaw), sinY = Math.sin(f.yaw);
+    dummy.position.set(f.x + cosY * 0.30, f.y + 0.96, f.z - sinY * 0.30);
+    dummy.rotation.set(0, f.yaw, Math.PI - 0.32);
+    dummy.updateMatrix();
+    fanArmsL.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(f.x - cosY * 0.30, f.y + 0.96, f.z + sinY * 0.30);
+    dummy.rotation.set(0, f.yaw, -Math.PI + 0.32);
+    dummy.updateMatrix();
+    fanArmsR.setMatrixAt(i, dummy.matrix);
+  }
+  fanTorsos.instanceMatrix.needsUpdate = true;
+  fanHeads.instanceMatrix.needsUpdate = true;
+  fanArmsL.instanceMatrix.needsUpdate = true;
+  fanArmsR.instanceMatrix.needsUpdate = true;
+
+  function updateQuality(q) {
+    activeFanCount = Math.max(16, Math.floor(nFans * THREE.MathUtils.clamp(q.crowdDensity ?? 1.0, 0.1, 1.0)));
+    fanTorsos.count = activeFanCount;
+    fanHeads.count = activeFanCount;
+    fanArmsL.count = activeFanCount;
+    fanArmsR.count = activeFanCount;
+    const castSh = !!q.shadows;
+    for (const im of cityShadowIMs) im.castShadow = castSh;
+  }
+
+  function setCityGlow(intensity = 0.0) {
+    towerMatA.emissiveIntensity = 0.18 + intensity * 0.55;
+    towerMatB.emissiveIntensity = 0.18 + intensity * 0.55;
+    towerMatA.envMapIntensity = 1.0 + intensity * 0.65;
+    towerMatB.envMapIntensity = 1.0 + intensity * 0.65;
+  }
+
   function update(dt, time, cars, audio = null, crashFX = null) {
-    // 1. Animate cheering fans (jump + wave raised arms excitedly, faster when a car zooms nearby!)
-    let maxNear = 0;
-    for (let i = 0; i < nFans; i++) {
-      const f = fanPositions[i];
-      let excitement = 0.55;
-      for (let c = 0; c < cars.length; c++) {
-        const d2 = (cars[c].x - f.x) ** 2 + (cars[c].z - f.z) ** 2;
-        if (d2 < 3800) {
-          const near = 1.0 - Math.sqrt(d2) / 62;
-          excitement = Math.max(excitement, 0.7 + near * 1.45);
-          if (near > maxNear && Math.abs(cars[c].speed) > 12) maxNear = near;
+    // 1. Throttled (~24 Hz) & distance-culled (<125m) cheering fan animation!
+    crowdAccum += dt;
+    if (crowdAccum >= 0.042) {
+      crowdAccum = 0;
+      let maxNear = 0;
+      let dirty = false;
+      for (let i = 0; i < activeFanCount; i++) {
+        const f = fanPositions[i];
+        let minD2 = Infinity;
+        for (let c = 0; c < cars.length; c++) {
+          const d2 = (cars[c].x - f.x) ** 2 + (cars[c].z - f.z) ** 2;
+          if (d2 < minD2) minD2 = d2;
+          if (d2 < 3800 && Math.abs(cars[c].speed) > 12) {
+            const near = 1.0 - Math.sqrt(d2) / 62;
+            if (near > maxNear) maxNear = near;
+          }
         }
+        // Skip matrix recompute for distant crowds (>125m)
+        if (minD2 > 15625) continue;
+        dirty = true;
+        const near = minD2 < 3800 ? (1.0 - Math.sqrt(minD2) / 62) : 0;
+        const excitement = 0.55 + near * 1.5;
+
+        const bounce = Math.abs(Math.sin(time * f.speed + f.phase)) * 0.28 * excitement;
+        const armWave = Math.sin(time * f.speed * 1.8 + f.phase) * 0.52 * excitement;
+
+        dummy.position.set(f.x, f.y + 0.56 + bounce, f.z);
+        dummy.rotation.set(0, f.yaw, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        fanTorsos.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(f.x, f.y + 1.12 + bounce, f.z);
+        dummy.updateMatrix();
+        fanHeads.setMatrixAt(i, dummy.matrix);
+
+        const cosY = Math.cos(f.yaw);
+        const sinY = Math.sin(f.yaw);
+        dummy.position.set(f.x + cosY * 0.30, f.y + 0.96 + bounce, f.z - sinY * 0.30);
+        dummy.rotation.set(0, f.yaw, Math.PI - 0.32 - armWave);
+        dummy.updateMatrix();
+        fanArmsL.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(f.x - cosY * 0.30, f.y + 0.96 + bounce, f.z + sinY * 0.30);
+        dummy.rotation.set(0, f.yaw, -Math.PI + 0.32 + armWave);
+        dummy.updateMatrix();
+        fanArmsR.setMatrixAt(i, dummy.matrix);
       }
-
-      const bounce = Math.abs(Math.sin(time * f.speed + f.phase)) * 0.28 * excitement;
-      const armWave = Math.sin(time * f.speed * 1.8 + f.phase) * 0.52 * excitement;
-
-      dummy.position.set(f.x, f.y + 0.56 + bounce, f.z);
-      dummy.rotation.set(0, f.yaw, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      fanTorsos.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(f.x, f.y + 1.12 + bounce, f.z);
-      dummy.updateMatrix();
-      fanHeads.setMatrixAt(i, dummy.matrix);
-
-      // Raised cheering left & right arms
-      const cosY = Math.cos(f.yaw);
-      const sinY = Math.sin(f.yaw);
-      dummy.position.set(f.x + cosY * 0.30, f.y + 0.96 + bounce, f.z - sinY * 0.30);
-      dummy.rotation.set(0, f.yaw, Math.PI - 0.32 - armWave);
-      dummy.updateMatrix();
-      fanArmsL.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(f.x - cosY * 0.30, f.y + 0.96 + bounce, f.z + sinY * 0.30);
-      dummy.rotation.set(0, f.yaw, -Math.PI + 0.32 + armWave);
-      dummy.updateMatrix();
-      fanArmsR.setMatrixAt(i, dummy.matrix);
+      if (dirty) {
+        fanTorsos.instanceMatrix.needsUpdate = true;
+        fanHeads.instanceMatrix.needsUpdate = true;
+        fanArmsL.instanceMatrix.needsUpdate = true;
+        fanArmsR.instanceMatrix.needsUpdate = true;
+      }
+      crowdCheerLevel = THREE.MathUtils.lerp(crowdCheerLevel, maxNear, Math.min(1, dt * 8.0));
     }
-    fanTorsos.instanceMatrix.needsUpdate = true;
-    fanHeads.instanceMatrix.needsUpdate = true;
-    fanArmsL.instanceMatrix.needsUpdate = true;
-    fanArmsR.instanceMatrix.needsUpdate = true;
-
-    crowdCheerLevel = THREE.MathUtils.lerp(crowdCheerLevel, maxNear, Math.min(1, dt * 3.5));
 
     // 2. Interactive Road Hazards & Turbo Pads
     for (const h of hazards) {
@@ -622,5 +705,5 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
     towerMatB.needsUpdate = true;
   }
 
-  return { group, resetHazards, setDynamicEnvMap, update };
+  return { group, resetHazards, setDynamicEnvMap, updateQuality, setCityGlow, update };
 }

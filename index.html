@@ -2,9 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Turbo Rivals — 3D Split-Screen Racing</title>
-  <link rel="stylesheet" href="./styles.css?v=18" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b0e13" />
+  <title>Turbo Rivals — Motorsport Showroom &amp; 3D Racing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css?v=26" />
   <script type="importmap">
     {
       "imports": {
@@ -19,25 +26,25 @@
   <!-- Split-Screen Center Divider -->
   <div id="split-divider" class="split-divider vertical hidden"></div>
 
-  <!-- Live Racing HUD (two crisp independent player overlays) -->
+  <!-- Live Racing HUD (two independent broadcast-grade player overlays) -->
   <div id="hud-layer" class="hud-layer vertical hidden">
     <!-- Player 1 Viewport HUD -->
     <section id="p1-hud" class="viewport-hud p1-hud">
       <div id="p1-flash" class="damage-flash"></div>
       <div class="hud-top">
         <div class="hud-cluster">
-          <div id="p1-driver-tag" class="driver-tag p1">PLAYER 1 · GT-R</div>
+          <div id="p1-driver-tag" class="driver-tag p1">PLAYER 1 · 911</div>
           <div class="stat-pill"><span class="stat-label">POS</span><span id="p1-pos" class="stat-val first">1ST</span></div>
           <div class="stat-pill"><span class="stat-label">LAP</span><span id="p1-lap" class="stat-val">1/3</span></div>
           <div id="p1-gap" class="gap-chip lead">LEAD</div>
         </div>
         <div class="hud-cluster right">
           <div class="timer-box">
-            <div class="timer-label">TIME</div>
+            <div class="timer-label">RACE TIME</div>
             <div id="p1-timer" class="timer-val">00:00.00</div>
           </div>
           <div class="timer-box small">
-            <div class="timer-label">BEST</div>
+            <div class="timer-label">BEST LAP</div>
             <div id="p1-best" class="timer-val">--:--.--</div>
           </div>
         </div>
@@ -51,20 +58,32 @@
           <div id="p1-drift" class="drift-chip">DRIFT</div>
           <div id="p1-hazard" class="hazard-chip">OIL SLICK!</div>
         </div>
+
         <div class="telemetry-pod p1">
-          <div class="gear-box"><span id="p1-gear">1</span></div>
-          <div class="speed-box">
-            <span id="p1-speed" class="speed-num">0</span>
-            <span class="speed-unit">KM/H</span>
+          <div id="p1-shift-leds" class="shift-leds" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
           </div>
-          <div class="rpm-track"><div id="p1-rpm" class="rpm-fill p1"></div></div>
-          <div class="turbo-row">
-            <span class="turbo-lbl">TURBO</span>
-            <div class="turbo-track"><div id="p1-turbo" class="turbo-fill"></div></div>
+          <div class="tacho-wrap">
+            <svg class="tacho-svg" viewBox="0 0 180 124" aria-hidden="true">
+              <path class="tacho-track" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" />
+              <path class="tacho-redzone" d="M 131.5 36.2 A 62 62 0 0 1 143.7 113.0" />
+              <path id="p1-rpm-arc" class="tacho-arc p1" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" stroke-dasharray="260" stroke-dashoffset="260" />
+            </svg>
+            <div class="tacho-center">
+              <div class="gear-pill"><span id="p1-gear">1</span></div>
+              <div class="speed-num" id="p1-speed">0</div>
+              <div class="speed-unit">KM/H</div>
+            </div>
           </div>
-          <div class="hp-row">
-            <span class="hp-lbl">HP</span>
-            <div class="hp-track"><div id="p1-hp" class="hp-fill"></div></div>
+          <div class="pod-bars">
+            <div class="pod-bar-row">
+              <span class="bar-lbl turbo">TURBO</span>
+              <div class="bar-track"><div id="p1-turbo" class="turbo-fill"></div></div>
+            </div>
+            <div class="pod-bar-row">
+              <span class="bar-lbl hp">HP</span>
+              <div class="bar-track"><div id="p1-hp" class="hp-fill"></div></div>
+            </div>
           </div>
         </div>
       </div>
@@ -75,18 +94,18 @@
       <div id="p2-flash" class="damage-flash"></div>
       <div class="hud-top">
         <div class="hud-cluster">
-          <div id="p2-driver-tag" class="driver-tag p2">PLAYER 2 · RS</div>
+          <div id="p2-driver-tag" class="driver-tag p2">PLAYER 2 · R35</div>
           <div class="stat-pill"><span class="stat-label">POS</span><span id="p2-pos" class="stat-val">2ND</span></div>
           <div class="stat-pill"><span class="stat-label">LAP</span><span id="p2-lap" class="stat-val">1/3</span></div>
           <div id="p2-gap" class="gap-chip">+0.00s</div>
         </div>
         <div class="hud-cluster right">
           <div class="timer-box">
-            <div class="timer-label">TIME</div>
+            <div class="timer-label">RACE TIME</div>
             <div id="p2-timer" class="timer-val">00:00.00</div>
           </div>
           <div class="timer-box small">
-            <div class="timer-label">BEST</div>
+            <div class="timer-label">BEST LAP</div>
             <div id="p2-best" class="timer-val">--:--.--</div>
           </div>
         </div>
@@ -100,20 +119,32 @@
           <div id="p2-drift" class="drift-chip">DRIFT</div>
           <div id="p2-hazard" class="hazard-chip">OIL SLICK!</div>
         </div>
+
         <div class="telemetry-pod p2">
-          <div class="gear-box"><span id="p2-gear">1</span></div>
-          <div class="speed-box">
-            <span id="p2-speed" class="speed-num">0</span>
-            <span class="speed-unit">KM/H</span>
+          <div id="p2-shift-leds" class="shift-leds" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
           </div>
-          <div class="rpm-track"><div id="p2-rpm" class="rpm-fill p2"></div></div>
-          <div class="turbo-row">
-            <span class="turbo-lbl">TURBO</span>
-            <div class="turbo-track"><div id="p2-turbo" class="turbo-fill"></div></div>
+          <div class="tacho-wrap">
+            <svg class="tacho-svg" viewBox="0 0 180 124" aria-hidden="true">
+              <path class="tacho-track" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" />
+              <path class="tacho-redzone" d="M 131.5 36.2 A 62 62 0 0 1 143.7 113.0" />
+              <path id="p2-rpm-arc" class="tacho-arc p2" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" stroke-dasharray="260" stroke-dashoffset="260" />
+            </svg>
+            <div class="tacho-center">
+              <div class="gear-pill"><span id="p2-gear">1</span></div>
+              <div class="speed-num" id="p2-speed">0</div>
+              <div class="speed-unit">KM/H</div>
+            </div>
           </div>
-          <div class="hp-row">
-            <span class="hp-lbl">HP</span>
-            <div class="hp-track"><div id="p2-hp" class="hp-fill"></div></div>
+          <div class="pod-bars">
+            <div class="pod-bar-row">
+              <span class="bar-lbl turbo">TURBO</span>
+              <div class="bar-track"><div id="p2-turbo" class="turbo-fill"></div></div>
+            </div>
+            <div class="pod-bar-row">
+              <span class="bar-lbl hp">HP</span>
+              <div class="bar-track"><div id="p2-hp" class="hp-fill"></div></div>
+            </div>
           </div>
         </div>
       </div>
@@ -121,147 +152,333 @@
 
     <!-- Shared Center Minimap + FPS / Pause button -->
     <button id="fps-badge" class="fps-badge" title="Pause / Settings (P or Esc)">60 FPS · HIGH</button>
+    <button id="btn-mobile-pause" class="mobile-pause-btn" aria-label="Pause Race" title="Pause">
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+    </button>
     <div class="minimap-wrap">
-      <canvas id="minimap-canvas" width="152" height="118"></canvas>
+      <canvas id="minimap-canvas" width="156" height="118"></canvas>
+    </div>
+
+    <!-- Dismissible Portrait Orientation Tip -->
+    <button id="rotate-banner" class="rotate-banner hidden" type="button" aria-label="Dismiss landscape tip">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+      <span>Rotate sideways for best racing view</span>
+      <span class="rb-close">×</span>
+    </button>
+  </div>
+
+  <!-- PRO MULTI-TOUCH RACING CONTROLS (Shown on touch devices or when enabled in Pause) -->
+  <div id="touch-controls" class="touch-controls hidden" aria-label="Touch Racing Controls">
+    <!-- Left Thumb Steering Zone -->
+    <div class="tc-left">
+      <div id="steer-zone" class="tc-steer-zone">
+        <button id="btn-touch-left" class="tc-pad tc-steer-btn" type="button" aria-label="Steer Left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button id="btn-touch-right" class="tc-pad tc-steer-btn" type="button" aria-label="Steer Right">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+      <div id="touch-steer-slider" class="tc-slider hidden" aria-label="Steering Slider">
+        <div class="tc-slider-track">
+          <div class="tc-slider-center"></div>
+          <div id="tc-slider-thumb" class="tc-slider-thumb"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Thumb Pedals & Boost Cluster -->
+    <div class="tc-right">
+      <div class="tc-actions-top">
+        <button id="btn-touch-turbo" class="tc-pad tc-action turbo" type="button" aria-label="Turbo Boost">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+          <span>TURBO</span>
+        </button>
+        <button id="btn-touch-drift" class="tc-pad tc-action drift" type="button" aria-label="Drift Handbrake">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 17c4-2 6-8 10-10s6 0 6 0M4 12c3-1 5-5 8-6"/></svg>
+          <span>DRIFT</span>
+        </button>
+      </div>
+      <div class="tc-pedals">
+        <button id="btn-touch-brake" class="tc-pad tc-pedal brake" type="button" aria-label="Brake or Reverse">
+          <span class="pedal-ribs"></span>
+          <span class="pedal-lbl">BRAKE</span>
+        </button>
+        <button id="btn-touch-gas" class="tc-pad tc-pedal gas" type="button" aria-label="Accelerate">
+          <span class="pedal-ribs"></span>
+          <span class="pedal-lbl">GAS</span>
+        </button>
+      </div>
     </div>
   </div>
 
-  <!-- Race Countdown Banner -->
-  <div id="countdown-banner" class="countdown-banner">3</div>
-
-  <!-- START SCREEN -->
-  <div id="start-screen" class="overlay-screen">
-    <div class="start-card setup-panel">
-      <header class="setup-header">
-        <div class="title-line">
-          <span class="hairline left"></span>
-          <h1 class="brand-title">TURBO RIVALS</h1>
-          <span class="hairline right"></span>
-        </div>
-        <div class="brand-kicker">LOCAL MOTORSPORT</div>
-        <div class="mode-switch" id="start-mode-btns" role="tablist" aria-label="Game Mode">
-          <button data-mode="single" role="tab">SINGLE PLAYER</button>
-          <button data-mode="multi" class="active" role="tab">2 PLAYER SPLIT</button>
-        </div>
-      </header>
-
-      <div class="controls-grid players-grid" id="players-setup-grid">
-        <!-- Player 1 Panel -->
-        <div class="ctrl-card player-panel p1">
-          <div class="player-setup-row">
-            <span class="slash-accent p1">//</span>
-            <input id="p1-name-input" class="name-input" type="text" maxlength="14" value="PLAYER 1" aria-label="Player 1 name" />
-            <span id="p1-car-badge" class="car-class-badge p1">SPORTS</span>
-          </div>
-          <div class="car-preview-wrap p1">
-            <canvas id="p1-preview-canvas" class="car-preview-canvas"></canvas>
-            <div class="preview-hint-corner">Drag · Scroll</div>
-          </div>
-          <div class="car-title-block">
-            <span id="p1-car-fullname" class="preview-car-name">Porsche 911 (992 Carrera S) · #91</span>
-          </div>
-          <div id="p1-car-stats" class="preview-stats p1"></div>
-          <div id="p1-car-picker" class="car-picker"></div>
-          <div id="p1-key-hint" class="key-summary">WASD · L-SHIFT Drift · E Turbo</div>
-        </div>
-
-        <!-- Player 2 Panel -->
-        <div class="ctrl-card player-panel p2" id="p2-setup-card">
-          <div class="player-setup-row">
-            <span class="slash-accent p2">//</span>
-            <input id="p2-name-input" class="name-input" type="text" maxlength="14" value="PLAYER 2" aria-label="Player 2 name" />
-            <span id="p2-car-badge" class="car-class-badge p2">COUPÉ</span>
-          </div>
-          <div class="car-preview-wrap p2">
-            <canvas id="p2-preview-canvas" class="car-preview-canvas"></canvas>
-            <div class="preview-hint-corner">Drag · Scroll</div>
-          </div>
-          <div class="car-title-block">
-            <span id="p2-car-fullname" class="preview-car-name">Nissan GT-R R35 (2024) · #35</span>
-          </div>
-          <div id="p2-car-stats" class="preview-stats p2"></div>
-          <div id="p2-car-picker" class="car-picker"></div>
-          <div id="p2-key-hint" class="key-summary">ARROWS · R-SHIFT Drift · / Turbo</div>
-        </div>
-      </div>
-
-      <div class="options-bar race-setup-bar">
-        <div class="opt-group">
-          <span class="opt-label">TRACK</span>
-          <div class="thumb-btns" id="start-track-btns">
-            <button data-track="coastal" class="active"><span class="track-thumb coastal"></span><span>COASTAL</span></button>
-            <button data-track="mountain"><span class="track-thumb mountain"></span><span>MOUNTAIN</span></button>
-            <button data-track="forest"><span class="track-thumb forest"></span><span>FOREST</span></button>
-            <button data-track="city"><span class="track-thumb city"></span><span>CITY</span></button>
-          </div>
-        </div>
-
-        <div class="opt-group">
-          <span class="opt-label">WEATHER</span>
-          <div class="icon-btns" id="start-weather-btns">
-            <button data-weather="sunny" class="active"><span class="w-ico">☀</span><span>SUNNY</span></button>
-            <button data-weather="rain"><span class="w-ico">🌧</span><span>RAIN</span></button>
-            <button data-weather="snow"><span class="w-ico">❄</span><span>SNOW</span></button>
-            <button data-weather="wind"><span class="w-ico">💨</span><span>WIND</span></button>
-            <button data-weather="fog"><span class="w-ico">☁</span><span>FOG</span></button>
-          </div>
-        </div>
-
-        <div class="opt-group">
-          <span class="opt-label">QUALITY</span>
-          <div class="seg-btns" id="start-quality-btns">
-            <button data-q="low">Low</button>
-            <button data-q="medium">Med</button>
-            <button data-q="high" class="active">High</button>
-            <button data-q="ultra">Ultra</button>
-          </div>
-        </div>
-
-        <div class="opt-group multi-only" id="split-opt-group">
-          <span class="opt-label">SPLIT</span>
-          <div class="seg-btns" id="start-split-btns">
-            <button data-split="vertical" class="active">Side</button>
-            <button data-split="horizontal">Top</button>
-          </div>
-        </div>
-
-        <div class="opt-group ai-only hidden" id="ai-diff-group">
-          <span class="opt-label">DIFFICULTY</span>
-          <div class="seg-btns" id="start-diff-btns">
-            <button data-diff="easy">Easy</button>
-            <button data-diff="medium" class="active">Med</button>
-            <button data-diff="hard">Hard</button>
-            <button data-diff="expert">Exp</button>
-          </div>
-        </div>
-
-        <div class="opt-group ai-only hidden" id="ai-count-group">
-          <span class="opt-label">AI CARS</span>
-          <div class="seg-btns" id="start-opponents-btns">
-            <button data-opp="1">1</button>
-            <button data-opp="2">2</button>
-            <button data-opp="3" class="active">3</button>
-            <button data-opp="5">5</button>
-          </div>
-        </div>
-
-        <div class="opt-group">
-          <span class="opt-label">LAPS</span>
-          <div class="seg-btns" id="start-laps-btns">
-            <button data-laps="2">2</button>
-            <button data-laps="3" class="active">3</button>
-            <button data-laps="5">5</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="cta-row setup-actions">
-        <button id="btn-start" class="btn-primary start-btn">START RACE</button>
-        <button id="btn-controls" class="btn-secondary small-btn">CONTROLS</button>
-        <span id="setup-summary" class="setup-summary">Coastal · Sunny · 3 Laps</span>
-      </div>
-      <div class="hint-line">Press <kbd>P</kbd> or <kbd>ESC</kbd> to pause · <kbd>R</kbd> to quick restart</div>
+  <!-- F1 / GT 5-Pod Start Gantry Countdown -->
+  <div id="countdown-wrap" class="countdown-wrap">
+    <div id="start-gantry-lights" class="start-gantry-lights" aria-hidden="true">
+      <span class="g-pod"><i></i><i></i></span>
+      <span class="g-pod"><i></i><i></i></span>
+      <span class="g-pod"><i></i><i></i></span>
+      <span class="g-pod"><i></i><i></i></span>
+      <span class="g-pod"><i></i><i></i></span>
     </div>
+    <div id="countdown-banner" class="countdown-banner">3</div>
+  </div>
+
+  <!-- FULL-VIEWPORT MOTORSPORT SHOWROOM INTERFACE -->
+  <div id="start-screen" class="showroom-overlay">
+    <!-- Top Floating Bar -->
+    <header class="sr-topbar sr-interactive">
+      <div class="sr-brand">
+        <div class="sr-emblem" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M5 24L13 8H20L12 24H5Z" fill="#e8b85a" />
+            <path d="M16 24L22 12H28L22 24H16Z" fill="#ffffff" fill-opacity="0.92" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="sr-title">TURBO RIVALS</h1>
+          <div class="sr-kicker">MOTORSPORT SHOWROOM</div>
+        </div>
+      </div>
+
+      <div class="mode-switch" id="start-mode-btns" role="tablist" aria-label="Game Mode">
+        <button data-mode="single" role="tab">SINGLE PLAYER</button>
+        <button data-mode="multi" class="active" role="tab">2P SPLIT</button>
+      </div>
+
+      <div class="sr-tools">
+        <div class="sr-mood-btns" id="showroom-mood-btns" aria-label="Lighting Mood">
+          <button data-mood="studio" class="active" title="Studio Lighting">STUDIO</button>
+          <button data-mood="sunset" title="Sunset Lighting">SUNSET</button>
+          <button data-mood="night" title="Night Garage">NIGHT</button>
+        </div>
+
+        <button id="btn-cam-preset" class="sr-tool-btn" title="Cycle Camera Angle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M4 8h3l2-2h6l2 2h3v10H4V8z"/><circle cx="12" cy="13" r="3"/>
+          </svg>
+          <span id="cam-preset-label">HERO</span>
+        </button>
+
+        <button id="btn-lights-toggle" class="sr-tool-btn" title="Toggle Headlights">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 4 10.5c-.6.6-1 1.4-1 2.2V16H9v-.3c0-.8-.4-1.6-1-2.2A6 6 0 0 1 12 3z"/>
+          </svg>
+          <span>LIGHTS</span>
+        </button>
+
+        <button id="btn-controls" class="sr-tool-btn" title="Configure Keyboard Controls">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h2M11 10h2M16 10h2M8 14h8"/>
+          </svg>
+          <span>KEYS</span>
+        </button>
+
+        <button id="btn-sr-audio" class="sr-tool-btn active" title="Toggle Audio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>
+          </svg>
+        </button>
+
+        <button id="btn-fullscreen" class="sr-tool-btn" title="Fullscreen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile Drawer Toggle Pills (visible only on narrow/mobile screens) -->
+    <div class="mobile-drawer-bar sr-interactive">
+      <button id="btn-drawer-specs" class="drawer-pill" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 6 .9-4.5 4.4 1 6.2L12 16.5 6.5 19.5l1-6.2L3 8.9 9 8l3-6z"/></svg>
+        <span>SPECS &amp; PAINT</span>
+      </button>
+      <button id="btn-drawer-setup" class="drawer-pill" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span>CIRCUIT &amp; SETUP</span>
+      </button>
+    </div>
+
+    <!-- Middle Floating Edge Panels (center viewport stays fully open for 3D car!) -->
+    <div class="sr-middle">
+      <!-- Left Floating Panel: Vehicle Spec & Paint Studio -->
+      <aside id="sr-panel-left" class="sr-panel sr-left sr-interactive">
+        <div class="drawer-head">
+          <span>SPECS &amp; PAINT</span>
+          <button id="btn-close-left" class="drawer-close" type="button" aria-label="Close specs panel">×</button>
+        </div>
+        <div class="sr-focus-tabs multi-only" id="player-focus-tabs">
+          <button data-focus="p1" class="active"><span class="p-dot p1"></span>P1</button>
+          <button data-focus="p2"><span class="p-dot p2"></span>P2</button>
+          <button data-focus="both">BOTH</button>
+        </div>
+
+        <div class="sr-driver-row">
+          <span id="active-driver-accent" class="sr-accent-bar p1"></span>
+          <input id="p1-name-input" class="sr-name-input" type="text" maxlength="14" value="PLAYER 1" aria-label="Player 1 name" />
+          <input id="p2-name-input" class="sr-name-input hidden" type="text" maxlength="14" value="PLAYER 2" aria-label="Player 2 name" />
+          <span id="spec-class-badge" class="sr-class-badge">SPORTS</span>
+        </div>
+
+        <div class="sr-vehicle-header">
+          <div id="spec-origin" class="sr-origin">STUTTGART, DE · 992 GENERATION</div>
+          <div id="spec-brand" class="sr-brand-name">PORSCHE</div>
+          <h2 id="spec-model" class="sr-model-name">911 Carrera S</h2>
+        </div>
+
+        <div class="sr-tech-grid">
+          <div class="tech-cell"><span>POWER</span><strong id="spec-hp">450 HP</strong></div>
+          <div class="tech-cell"><span>ENGINE</span><strong id="spec-engine">3.0L TT FLAT-6</strong></div>
+          <div class="tech-cell"><span>0–100</span><strong id="spec-accel-time">3.5 s</strong></div>
+          <div class="tech-cell"><span>WEIGHT</span><strong id="spec-weight">1,410 kg</strong></div>
+        </div>
+
+        <div class="sr-perf-bars">
+          <div class="perf-row">
+            <span>TOP SPEED</span>
+            <div class="perf-track"><div id="bar-speed" class="perf-fill" style="width:90%"></div></div>
+            <strong id="val-speed">308</strong>
+          </div>
+          <div class="perf-row">
+            <span>ACCEL</span>
+            <div class="perf-track"><div id="bar-accel" class="perf-fill" style="width:89%"></div></div>
+            <strong id="val-accel">89</strong>
+          </div>
+          <div class="perf-row">
+            <span>HANDLING</span>
+            <div class="perf-track"><div id="bar-grip" class="perf-fill" style="width:97%"></div></div>
+            <strong id="val-grip">97</strong>
+          </div>
+        </div>
+
+        <div class="sr-paint-section">
+          <div class="sr-sec-head">
+            <span>FACTORY FINISH</span>
+            <strong id="paint-name-label">GT Silver Metallic</strong>
+          </div>
+          <div id="paint-picker" class="sr-paint-swatches"></div>
+        </div>
+
+        <div id="active-key-hint" class="sr-key-hint">WASD · L-SHIFT Drift · E Turbo</div>
+      </aside>
+
+      <!-- Right Floating Panel: Circuit & Event Setup -->
+      <aside id="sr-panel-right" class="sr-panel sr-right sr-interactive">
+        <div class="drawer-head">
+          <span>CIRCUIT &amp; SETUP</span>
+          <button id="btn-close-right" class="drawer-close" type="button" aria-label="Close circuit panel">×</button>
+        </div>
+        <div class="sr-sec-head"><span>CIRCUIT</span><strong id="track-meta-label">4.6 KM · 14 CORNERS</strong></div>
+        <div id="start-track-btns" class="sr-track-grid">
+          <button data-track="coastal" class="active">
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M14 42 C10 26 20 12 38 11 C54 10 58 24 72 19 C86 14 92 26 85 38 C77 50 56 44 42 46 C28 48 18 52 14 42 Z" /></svg>
+            <div class="t-info"><strong>COASTAL</strong><span>LOMBARDY, IT</span></div>
+          </button>
+          <button data-track="mountain">
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M12 46 L26 30 L18 18 L40 10 L52 24 L68 12 L88 20 L78 36 L86 45 L58 42 L44 48 L30 38 Z" /></svg>
+            <div class="t-info"><strong>MOUNTAIN</strong><span>STELVIO ALPS</span></div>
+          </button>
+          <button data-track="forest">
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M15 36 C12 18 28 8 46 14 C60 19 64 8 80 14 C94 20 88 38 74 42 C58 46 50 32 36 44 C26 52 17 48 15 36 Z" /></svg>
+            <div class="t-info"><strong>FOREST</strong><span>OREGON, USA</span></div>
+          </button>
+          <button data-track="city">
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M14 44 L14 14 L42 14 L42 26 L62 26 L62 12 L88 12 L88 34 L72 34 L72 46 L48 46 L48 38 L28 38 L28 44 Z" /></svg>
+            <div class="t-info"><strong>CITY</strong><span>TOKYO BAY, JP</span></div>
+          </button>
+        </div>
+
+        <div class="sr-sec-head" style="margin-top:10px;"><span>CONDITIONS</span></div>
+        <div id="start-weather-btns" class="sr-weather-row">
+          <button data-weather="sunny" class="active" title="Clear &amp; Sunny">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+            <span>SUN</span>
+          </button>
+          <button data-weather="rain" title="Rain">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 14h11a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 5.5 4 4 0 0 0 6 14z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/></svg>
+            <span>RAIN</span>
+          </button>
+          <button data-weather="snow" title="Snow">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>
+            <span>SNOW</span>
+          </button>
+          <button data-weather="wind" title="High Wind">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7"/></svg>
+            <span>WIND</span>
+          </button>
+          <button data-weather="fog" title="Dense Fog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10h16M2 14h20M6 18h12"/></svg>
+            <span>FOG</span>
+          </button>
+        </div>
+
+        <div class="sr-compact-opts">
+          <div class="sr-opt-row">
+            <span class="opt-label">LAPS</span>
+            <div class="seg-btns" id="start-laps-btns">
+              <button data-laps="2">2</button>
+              <button data-laps="3" class="active">3</button>
+              <button data-laps="5">5</button>
+            </div>
+          </div>
+
+          <div class="sr-opt-row">
+            <span class="opt-label">QUALITY</span>
+            <div class="seg-btns quality-seg" id="start-quality-btns">
+              <button data-q="potato">ULow</button>
+              <button data-q="low">Low</button>
+              <button data-q="medium">Med</button>
+              <button data-q="high" class="active">High</button>
+              <button data-q="ultra">Ultra</button>
+            </div>
+          </div>
+
+          <div class="sr-opt-row multi-only" id="split-opt-group">
+            <span class="opt-label">SPLIT</span>
+            <div class="seg-btns" id="start-split-btns">
+              <button data-split="vertical" class="active">Side</button>
+              <button data-split="horizontal">Top</button>
+            </div>
+          </div>
+
+          <div class="sr-opt-row ai-only hidden" id="ai-diff-group">
+            <span class="opt-label">AI LEVEL</span>
+            <div class="seg-btns" id="start-diff-btns">
+              <button data-diff="easy">Easy</button>
+              <button data-diff="medium" class="active">Med</button>
+              <button data-diff="hard">Hard</button>
+              <button data-diff="expert">Exp</button>
+            </div>
+          </div>
+
+          <div class="sr-opt-row ai-only hidden" id="ai-count-group">
+            <span class="opt-label">OPPONENTS</span>
+            <div class="seg-btns" id="start-opponents-btns">
+              <button data-opp="1">1</button>
+              <button data-opp="2">2</button>
+              <button data-opp="3" class="active">3</button>
+              <button data-opp="5">5</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Floating Bar: Garage Carousel & Race Launch -->
+    <footer class="sr-bottom">
+      <div class="sr-orbit-hint">DRAG TO ORBIT · SCROLL TO ZOOM · PRESS P TO PAUSE IN RACE</div>
+      <div class="sr-bottom-row sr-interactive">
+        <div id="car-carousel" class="sr-carousel" aria-label="Select Vehicle"></div>
+        <div class="sr-launch">
+          <div id="setup-summary" class="setup-summary">2P Split · Coastal Road · Sunny · 3 Laps</div>
+          <button id="btn-start" class="btn-launch">
+            <span>START RACE</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+      </div>
+    </footer>
   </div>
 
   <!-- PAUSE MENU -->
@@ -274,12 +491,17 @@
         <div class="opt-group">
           <span class="opt-label">GRAPHICS QUALITY</span>
           <div class="seg-btns" id="pause-quality-btns">
+            <button data-q="potato">Ultra Low</button>
             <button data-q="low">Low</button>
-            <button data-q="medium">Medium</button>
+            <button data-q="medium">Med</button>
             <button data-q="high" class="active">High</button>
             <button data-q="ultra">Ultra</button>
           </div>
-          <div id="quality-desc" class="opt-desc">Full motorsport fidelity with split-screen scaling</div>
+          <div id="quality-desc" class="opt-desc">High fidelity tuned for smooth split-screen FPS</div>
+        </div>
+        <div class="opt-group row-inline">
+          <span class="opt-label">AUTO-OPTIMIZE FPS</span>
+          <button id="btn-auto-fps" class="btn-chip active">ON</button>
         </div>
 
         <div class="opt-group">
@@ -296,14 +518,36 @@
         </div>
         <div class="opt-group row-inline">
           <span class="opt-label">VOLUME</span>
-          <input id="volume-slider" type="range" min="0" max="100" value="68" aria-label="Master Volume" style="width:140px;accent-color:#ffcf6e;cursor:pointer;" />
+          <input id="volume-slider" type="range" min="0" max="100" value="68" aria-label="Master Volume" class="sr-slider" />
+        </div>
+
+        <div class="pause-divider"></div>
+
+        <div class="opt-group row-inline">
+          <span class="opt-label">TOUCH CONTROLS</span>
+          <div class="seg-btns" id="pause-touch-btns">
+            <button data-touch="auto" class="active">Auto</button>
+            <button data-touch="on">On</button>
+            <button data-touch="off">Off</button>
+          </div>
+        </div>
+        <div class="opt-group row-inline">
+          <span class="opt-label">STEERING STYLE</span>
+          <div class="seg-btns" id="pause-steer-btns">
+            <button data-steer="buttons" class="active">Buttons</button>
+            <button data-steer="slider">Slider</button>
+          </div>
+        </div>
+        <div class="opt-group row-inline">
+          <span class="opt-label">AUTO-GAS (MOBILE)</span>
+          <button id="btn-autogas-toggle" class="btn-chip">OFF</button>
         </div>
       </div>
 
       <div class="modal-actions">
         <button id="btn-resume" class="btn-primary">RESUME</button>
         <button id="btn-restart" class="btn-secondary">RESTART RACE</button>
-        <button id="btn-menu" class="btn-ghost">MAIN MENU</button>
+        <button id="btn-menu" class="btn-ghost">SHOWROOM MENU</button>
       </div>
     </div>
   </div>
@@ -314,19 +558,19 @@
       <div class="brand-kicker">KEYBOARD SETUP</div>
       <h2 class="modal-title">CONTROLS</h2>
       <div id="rebind-grid" class="rebind-grid"></div>
-      <div class="modal-actions">
+      <div class="modal-actions row">
         <button id="btn-reset-keys" class="btn-secondary">RESET DEFAULTS</button>
         <button id="btn-close-controls" class="btn-primary">DONE</button>
       </div>
     </div>
   </div>
 
-  <!-- WINNER SCREEN -->
+  <!-- WINNER / PODIUM SCREEN -->
   <div id="winner-screen" class="overlay-screen hidden">
     <div class="modal-card winner-card">
       <div class="brand-kicker">CHECKERED FLAG</div>
       <h2 id="winner-title" class="winner-title">PLAYER 1 WINS!</h2>
-      <div id="winner-car" class="winner-car">VULCAN GT-R · #07</div>
+      <div id="winner-car" class="winner-car">PORSCHE 911 · #91</div>
 
       <div class="results-table" id="results-table">
         <div class="res-row header">
@@ -334,13 +578,13 @@
         </div>
       </div>
 
-      <div class="modal-actions">
+      <div class="modal-actions row">
         <button id="btn-play-again" class="btn-primary">RACE AGAIN</button>
-        <button id="btn-winner-menu" class="btn-ghost">MAIN MENU</button>
+        <button id="btn-winner-menu" class="btn-secondary">SHOWROOM</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=22"></script>
+  <script type="module" src="./src/main.js?v=26"></script>
 </body>
 </html>

@@ -599,6 +599,179 @@ export function createTireTreadTexture() {
   return configureTex(new THREE.CanvasTexture(c), 1, 2, true, 4);
 }
 
+// Fine hexagonal honeycomb grille mesh texture for front/rear intakes
+export function createGrilleMeshTexture(size = 128) {
+  const c = makeCanvas(size, size);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#07080a';
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.strokeStyle = '#2c313b';
+  ctx.lineWidth = 2.6;
+  const r = 10;
+  const dx = r * 1.5;
+  const dy = r * Math.sqrt(3);
+  for (let row = -1; row < size / dy + 2; row++) {
+    for (let col = -1; col < size / dx + 2; col++) {
+      const cx = col * dx;
+      const cy = row * dy + (col % 2 === 0 ? 0 : dy * 0.5);
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i;
+        const px = cx + Math.cos(a) * (r * 0.86);
+        const py = cy + Math.sin(a) * (r * 0.86);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+  return configureTex(new THREE.CanvasTexture(c), 4, 2, true, 4);
+}
+
+// Radial tire sidewall texture with concentric rubber mold lines and satin lettering arcs
+export function createTireSidewallTexture(size = 256) {
+  const c = makeCanvas(size, size);
+  const ctx = c.getContext('2d');
+  const cx = size / 2;
+  ctx.fillStyle = '#191b1f';
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle concentric molded shading
+  const rg = ctx.createRadialGradient(cx, cx, cx * 0.55, cx, cx, cx);
+  rg.addColorStop(0.0, '#101216');
+  rg.addColorStop(0.62, '#1d2026');
+  rg.addColorStop(0.84, '#24272e');
+  rg.addColorStop(0.95, '#17191d');
+  rg.addColorStop(1.0, '#0f1014');
+  ctx.fillStyle = rg;
+  ctx.beginPath();
+  ctx.arc(cx, cx, cx, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cx, cx * 0.80, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cx, cx * 0.72, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Satin embossed lettering bands (subtle, realistic)
+  ctx.strokeStyle = 'rgba(210, 215, 224, 0.22)';
+  ctx.lineWidth = 6;
+  ctx.setLineDash([8, 5, 12, 4, 6, 6]);
+  ctx.beginPath();
+  ctx.arc(cx, cx, cx * 0.76, -0.5, 0.5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cx, cx * 0.76, Math.PI - 0.5, Math.PI + 0.5);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  return configureTex(new THREE.CanvasTexture(c), 1, 1, true, 4);
+}
+
+// Dark micro-speckled architectural polished concrete texture for the showroom floor
+export function createStudioFloorTexture(size = 512) {
+  const colCanvas = makeCanvas(size, size);
+  const ctx = colCanvas.getContext('2d');
+  const roughCanvas = makeCanvas(size, size);
+  const rCtx = roughCanvas.getContext('2d');
+  const rand = mulberry32(2026);
+
+  ctx.fillStyle = '#1b1f26';
+  ctx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#484848';
+  rCtx.fillRect(0, 0, size, size);
+
+  // Soft cloudy trowel variation
+  for (let i = 0; i < 42; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const rad = 40 + rand() * 90;
+    const v = 22 + Math.floor(rand() * 18);
+    const g = ctx.createRadialGradient(x, y, 2, x, y, rad);
+    g.addColorStop(0, `rgba(${v},${v + 3},${v + 8},0.28)`);
+    g.addColorStop(1, 'rgba(24,28,34,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+
+    const rv = 48 + Math.floor(rand() * 44);
+    const rg = rCtx.createRadialGradient(x, y, 2, x, y, rad);
+    rg.addColorStop(0, `rgba(${rv},${rv},${rv},0.28)`);
+    rg.addColorStop(1, 'rgba(72,72,72,0)');
+    rCtx.fillStyle = rg;
+    rCtx.fillRect(0, 0, size, size);
+  }
+
+  // Fine mineral aggregate micro-specks
+  for (let i = 0; i < 3200; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const s = 1 + rand() * 1.4;
+    const alpha = 0.04 + rand() * 0.08;
+    ctx.fillStyle = rand() > 0.45 ? `rgba(180,192,210,${alpha})` : `rgba(8,10,14,${alpha * 1.6})`;
+    ctx.fillRect(x, y, s, s);
+  }
+
+  // Subtle architectural expansion joint lines
+  ctx.strokeStyle = 'rgba(8, 10, 14, 0.36)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(0, 0, size, size);
+  rCtx.strokeStyle = 'rgba(140, 140, 140, 0.45)';
+  rCtx.lineWidth = 2;
+  rCtx.strokeRect(0, 0, size, size);
+
+  return {
+    map: configureTex(new THREE.CanvasTexture(colCanvas), 10, 10, true, 8),
+    roughnessMap: configureTex(new THREE.CanvasTexture(roughCanvas), 10, 10, false, 4),
+  };
+}
+
+// Authentic Euro/motorsport rear license plates
+export function createLicensePlateTexture(text = '911 S', regionColor = '#1b4a9c') {
+  const w = 512, h = 116;
+  const c = makeCanvas(w, h);
+  const ctx = c.getContext('2d');
+
+  // Slight satin off-white aluminum backing
+  ctx.fillStyle = '#eceef2';
+  ctx.fillRect(0, 0, w, h);
+
+  // Dark slim frame border
+  ctx.strokeStyle = '#181b20';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, w - 8, h - 8);
+
+  // Left region strip
+  ctx.fillStyle = regionColor;
+  ctx.fillRect(8, 8, 56, h - 16);
+  ctx.fillStyle = '#f5d742';
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(36 + Math.cos(a) * 14, 40 + Math.sin(a) * 14, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 20px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('GT', 36, 84);
+
+  // Crisp stamped plate letters
+  ctx.fillStyle = '#14171c';
+  ctx.font = '900 66px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, w * 0.56, h * 0.54);
+
+  return configureTex(new THREE.CanvasTexture(c), 1, 1, true, 4);
+}
+
 export function loadAllTextures(maxAniso = 8) {
   const loader = new THREE.TextureLoader();
   const base = './assets/textures';
@@ -674,5 +847,14 @@ export function loadAllTextures(maxAniso = 8) {
     oilSlick: createOilSlickTexture(256),
     boostPad: createBoostPadTexture(),
     repairPad: createRepairPadTexture(),
+    grilleMesh: createGrilleMeshTexture(128),
+    tireSidewall: createTireSidewallTexture(256),
+    studioFloor: createStudioFloorTexture(512),
+    licensePlates: {
+      porsche911: createLicensePlateTexture('S · 992', '#17428c'),
+      gtr35: createLicensePlateTexture('GT-R 35', '#b81822'),
+      aventador: createLicensePlateTexture('LP 780-4', '#17428c'),
+      f40: createLicensePlateTexture('F40 · 89', '#1b5e32'),
+    },
   };
 }
