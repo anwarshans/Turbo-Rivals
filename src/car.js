@@ -629,20 +629,20 @@ function buildLamborghiniHuracan(chassis, mats, textures, registerMesh) {
     yBlade.rotation.z = side * -0.48;
     chassis.add(yBlade);
 
-    // Sleek flush twin-chevron Y-LED DRL headlights (recessed cleanly into nose slope!)
+    // Sleek flush twin-chevron Y-LED DRL headlights (bright DRL blades cleanly visible!)
     const hlGroup = new THREE.Group();
-    hlGroup.position.set(side * 0.60, 0.495, 1.99);
+    hlGroup.position.set(side * 0.60, 0.514, 1.98);
     hlGroup.rotation.set(0.46, side * 0.24, side * -0.06);
-    hlGroup.add(new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.048, 0.22, 2, 0.015), mats.darkChromeMat));
+    hlGroup.add(new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.052, 0.22, 2, 0.015), mats.darkChromeMat));
     for (const cx of [-0.068, 0.068]) {
       for (const ang of [0.52, -0.52]) {
-        const chev = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.014, 0.024), mats.headlightMat);
-        chev.position.set(cx, Math.sin(ang) * 0.016, 0.112);
+        const chev = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.018, 0.032), mats.headlightMat);
+        chev.position.set(cx, Math.sin(ang) * 0.016, 0.114);
         chev.rotation.z = ang;
         hlGroup.add(chev);
       }
     }
-    hlGroup.add(new THREE.Mesh(new RoundedBoxGeometry(0.35, 0.052, 0.23, 2, 0.018), mats.clearLensMat));
+    hlGroup.add(new THREE.Mesh(new RoundedBoxGeometry(0.35, 0.056, 0.23, 2, 0.018), mats.clearLensMat));
     chassis.add(hlGroup);
   }
 
@@ -803,15 +803,15 @@ function buildFerrariF40(chassis, mats, textures, registerMesh) {
     nacaSide.rotation.x = -0.06;
     chassis.add(nacaSide);
 
-    // Flush hood NACA ducts lying directly on the sloped nose (y = 0.66 - (z-1.24)*0.21875)
-    const nacaHood = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.014, 0.30), mats.grilleMat);
-    nacaHood.position.set(side * 0.34, 0.598, 1.50);
+    // Flush hood NACA ducts lying directly on the sloped nose (crisp recessed reveal!)
+    const nacaHood = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.018, 0.30), mats.grilleMat);
+    nacaHood.position.set(side * 0.34, 0.614, 1.50);
     nacaHood.rotation.x = 0.215;
     chassis.add(nacaHood);
 
     // Flush pop-up headlight panel lids seated right onto front fenders
-    const popup = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.014, 0.24), mats.trimMat);
-    popup.position.set(side * 0.56, 0.565, 1.72);
+    const popup = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.018, 0.24), mats.trimMat);
+    popup.position.set(side * 0.56, 0.578, 1.72);
     popup.rotation.x = 0.215;
     chassis.add(popup);
 
@@ -831,8 +831,8 @@ function buildFerrariF40(chassis, mats, textures, registerMesh) {
   }
 
   // Signature F40 center hood radiator extraction vent (seated flush on nose slope!)
-  const centerHoodVent = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.014, 0.24), mats.grilleMat);
-  centerHoodVent.position.set(0, 0.585, 1.56);
+  const centerHoodVent = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.018, 0.24), mats.grilleMat);
+  centerHoodVent.position.set(0, 0.601, 1.56);
   centerHoodVent.rotation.x = 0.215;
   chassis.add(centerHoodVent);
 
@@ -1854,22 +1854,85 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
     chassis.add(revLamp);
   }
 
-  // Lightweight Night Headlight Ground Beams (zero shadow-casting SpotLight cost!)
+  // Soft Feathered Headlight Road Pool + Volumetric Xenon Beams (ZERO hard polygonal cone edges!)
   const beamGroup = new THREE.Group();
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: 0xfff2d0,
+  const beamLen = 11.5;
+  const beamShaderMat = new THREE.ShaderMaterial({
     transparent: true,
-    opacity: 0.16,
-    blending: THREE.AdditiveBlending,
     depthWrite: false,
-    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    side: THREE.FrontSide,
+    uniforms: {
+      uColor: { value: new THREE.Color(0xfff4dc) },
+      uIntensity: { value: 0.14 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vNormalView = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uIntensity;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        // vUv.y = 1.0 at headlight apex -> 0.0 far ahead on road
+        float along = 1.0 - vUv.y;
+        float entryFade = smoothstep(0.0, 0.12, along);
+        float distFade = pow(max(0.0, 1.0 - along), 2.35);
+        float edgeFade = pow(max(0.0, abs(dot(normalize(vNormalView), normalize(vViewDir)))), 2.2);
+        float alpha = uIntensity * entryFade * distFade * edgeFade;
+        gl_FragColor = vec4(uColor * alpha, alpha);
+      }
+    `,
   });
+  // Rotate -PI/2 so ConeGeometry apex (+y) sits flush at the headlight (z = +2.25) and widens forward!
+  const beamGeo = new THREE.ConeGeometry(1.75, beamLen, 16, 1, true);
+  beamGeo.rotateX(-Math.PI / 2);
   for (const side of [-0.62, 0.62]) {
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(2.2, 16.0, 10, 1, true), beamMat);
-    beam.rotation.x = Math.PI / 2;
-    beam.position.set(side, 0.46, 10.2);
+    const beam = new THREE.Mesh(beamGeo, beamShaderMat);
+    beam.position.set(side, 0.56, 2.25 + beamLen * 0.5);
     beamGroup.add(beam);
   }
+  // Soft feathered twin-projector ground light pool decal on the asphalt ahead of the bumper
+  const poolCv = document.createElement('canvas');
+  poolCv.width = 128; poolCv.height = 256;
+  const pCtx = poolCv.getContext('2d');
+  pCtx.clearRect(0, 0, 128, 256);
+  for (const cx of [42, 86]) {
+    const pg = pCtx.createRadialGradient(cx, 224, 4, cx, 118, 120);
+    pg.addColorStop(0.0, 'rgba(255, 246, 224, 0.62)');
+    pg.addColorStop(0.28, 'rgba(255, 242, 212, 0.30)');
+    pg.addColorStop(0.68, 'rgba(240, 238, 230, 0.08)');
+    pg.addColorStop(1.0, 'rgba(240, 238, 230, 0.0)');
+    pCtx.fillStyle = pg;
+    pCtx.fillRect(0, 0, 128, 256);
+  }
+  const poolTex = new THREE.CanvasTexture(poolCv);
+  poolTex.colorSpace = THREE.SRGBColorSpace;
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: poolTex,
+    transparent: true,
+    opacity: 0.42,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+  });
+  const poolMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 15.5), poolMat);
+  poolMesh.rotation.x = -Math.PI / 2;
+  poolMesh.position.set(0, 0.055, 9.8);
+  beamGroup.add(poolMesh);
+
   beamGroup.visible = false;
   chassis.add(beamGroup);
 

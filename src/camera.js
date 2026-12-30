@@ -51,6 +51,7 @@ export class RaceCamera {
   }
 
   snapToCar(car) {
+    if (!car) return;
     const sinY = Math.sin(car.yaw);
     const cosY = Math.cos(car.yaw);
     this.camYaw = car.yaw;

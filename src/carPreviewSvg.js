@@ -179,7 +179,7 @@ export function renderCarPreviewSvg({
   flaming = false,
 } = {}) {
   const c = CAR_SHAPES[carId] || CAR_SHAPES.f40;
-  const uid = `pv_${carId}`;
+  const uid = `pv_${carId}_${String(paintHex || '').replace(/[^a-z0-9]/gi, '').slice(0, 6)}${underglowHex ? 'g' : ''}`;
   const glowColor = underglowHex || '';
 
   const underglowSvg = glowColor

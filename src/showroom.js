@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { buildCarModel } from './car.js?v=39';
-import { loadVehicleGLB } from './modelLoader.js?v=39';
+import { buildCarModel } from './car.js?v=48';
+import { loadVehicleGLB } from './modelLoader.js?v=48';
 
 const CAMERA_PRESETS = {
   hero:  { yaw: 0.64, pitch: 0.15, dist: 5.45, yOff: 0.56, label: 'HERO' },

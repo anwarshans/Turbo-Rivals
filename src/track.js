@@ -416,40 +416,38 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
     return { dist: Math.sqrt(bestD2), st: bestSt };
   }
 
-  for (let i = 0; i < tPos.count; i++) {
-    const x = tPos.getX(i);
-    const z = tPos.getZ(i);
-    const { dist, st } = nearestStationDist(x, z);
-
-    // Gentle Mediterranean rolling hills + outer alpine mountain ring
+  function computeTerrainHeight(x, z, dist, st) {
     const hill =
-      Math.sin(x * 0.014) * Math.cos(z * 0.016) * 14 +
-      Math.sin(x * 0.031 + z * 0.022) * 5.2 +
-      Math.cos(x * 0.008 - z * 0.012) * 18;
+      Math.sin(x * 0.014) * Math.cos(z * 0.016) * 10.5 +
+      Math.sin(x * 0.031 + z * 0.022) * 3.8 +
+      Math.cos(x * 0.008 - z * 0.012) * 12.0;
     const radFromCenter = Math.hypot(x - 10, z - 5);
     let baseY;
     if (isStraight) {
-      const outerRise = Math.pow(Math.max(0, (radFromCenter - 490) / 240), 1.55) * 95;
-      baseY = 1.15 + hill * 0.18 + outerRise;
+      // Gentle rolling foothills capped low so they NEVER peek behind the mountain range!
+      const outerRise = Math.min(20, Math.pow(Math.max(0, (radFromCenter - 490) / 280), 1.35) * 18);
+      baseY = 1.05 + hill * 0.16 + outerRise;
     } else {
-      const outerRise = Math.pow(Math.max(0, (radFromCenter - 210) / 210), 1.65) * 92;
-      // Carve central sunken alpine lake basin!
+      const outerRise = Math.min(22, Math.pow(Math.max(0, (radFromCenter - 210) / 220), 1.35) * 20);
       const lakeFactor = THREE.MathUtils.smoothstep(radFromCenter, 78, 148);
-      baseY = THREE.MathUtils.lerp(-5.2, 2.0 + hill * 0.55 + outerRise, lakeFactor);
+      baseY = THREE.MathUtils.lerp(-5.2, 1.85 + hill * 0.42 + outerRise, lakeFactor);
     }
-
-    // Seamlessly blend terrain firmly under roadbed so track triangles never clip
     if (dist < barrierHalfW + 22) {
       const roadBlend = 1.0 - THREE.MathUtils.smoothstep(dist, barrierHalfW + 7.5, barrierHalfW + 22);
       const targetRoadY = st.pos.y - 1.35;
       baseY = THREE.MathUtils.lerp(baseY, targetRoadY, roadBlend);
     }
-
     if (dist < barrierHalfW + 7.5) {
       baseY = Math.min(baseY, st.pos.y - 1.15);
     }
+    return baseY;
+  }
 
-    tPos.setY(i, baseY);
+  for (let i = 0; i < tPos.count; i++) {
+    const x = tPos.getX(i);
+    const z = tPos.getZ(i);
+    const { dist, st } = nearestStationDist(x, z);
+    tPos.setY(i, computeTerrainHeight(x, z, dist, st));
   }
   tGeo.computeVertexNormals();
   const terrainMesh = new THREE.Mesh(tGeo, grassMat);
@@ -474,67 +472,151 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   });
   pomMaterials.push(rockPomMat);
 
-  // Sculpted snow-capped alpine mountain ridge ring (1 draw call instead of 26 plain cones!)
-  const ridgeSegsA = 144;
-  const ridgeSegsR = 7;
-  const ridgePos = [];
-  const ridgeCol = [];
-  const ridgeIdx = [];
-  const rockCol = new THREE.Color(0x5d6774);
-  const forestSlopeCol = new THREE.Color(0x4b5c49);
-  const snowCol = new THREE.Color(0xeef4fa);
-  const tmpCol = new THREE.Color();
-
-  for (let r = 0; r <= ridgeSegsR; r++) {
-    const rt = r / ridgeSegsR; // 0 = inner base, 0.48 = jagged crest, 1 = outer base
-    const baseRad = (isStraight ? 560 : 375) + rt * 265;
-    for (let a = 0; a <= ridgeSegsA; a++) {
-      const ang = (a / ridgeSegsA) * Math.PI * 2;
-      // Multi-octave craggy ridge silhouette
-      const ridgeH =
-        118 +
-        Math.sin(ang * 5.0 + 0.4) * 34 +
-        Math.cos(ang * 11.0 - 0.8) * 26 +
-        Math.sin(ang * 23.0 + 1.3) * 14 +
-        Math.cos(ang * 37.0) * 7;
-      const profile = Math.sin(rt * Math.PI);
-      const cragNoise = Math.sin(ang * 19.0 + rt * 8.0) * 12 * profile;
-      const y = -12 + Math.pow(profile, 0.78) * ridgeH + cragNoise;
-      const rad = baseRad + Math.sin(ang * 9.0 + rt * 4.0) * 22;
-
-      ridgePos.push(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
-
-      // Realistic biome elevation coloring (forested base -> slate rock -> snow crests)
-      const hNorm = THREE.MathUtils.clamp((y - 10) / 150, 0, 1);
-      if (hNorm < 0.36) tmpCol.copy(forestSlopeCol).lerp(rockCol, hNorm / 0.36);
-      else tmpCol.copy(rockCol).lerp(snowCol, THREE.MathUtils.smoothstep(hNorm, 0.56, 0.86));
-      ridgeCol.push(tmpCol.r, tmpCol.g, tmpCol.b);
-    }
+  // Helper: ridged multifractal-style geological noise (sharp eroded crests instead of smooth sine cones!)
+  function ridgedNoise(a, freq, phase) {
+    const s = Math.sin(a * freq + phase);
+    return 1.0 - Math.abs(s);
   }
-  const stride = ridgeSegsA + 1;
-  for (let r = 0; r < ridgeSegsR; r++) {
-    for (let a = 0; a < ridgeSegsA; a++) {
-      const i0 = r * stride + a;
-      const i1 = i0 + 1;
-      const i2 = i0 + stride;
-      const i3 = i2 + 1;
-      ridgeIdx.push(i0, i2, i1, i1, i2, i3);
+
+  function buildMountainRing({
+    name, innerRad, depth, segsA, segsR, heightBase, heightAmp, phase,
+    baseColorHex, rockColorHex, peakColorHex, snowStart, snowEnd, withNormalMap, roughnessVal,
+  }) {
+    const pos = [];
+    const uv = [];
+    const col = [];
+    const idx = [];
+    const cBase = new THREE.Color(baseColorHex);
+    const cRock = new THREE.Color(rockColorHex);
+    const cPeak = new THREE.Color(peakColorHex);
+    const cTmp = new THREE.Color();
+
+    for (let r = 0; r <= segsR; r++) {
+      const rt = r / segsR; // 0 = inner base -> ~0.46 = jagged crest -> 1 = outer base
+      const profile = Math.sin(Math.pow(rt, 0.88) * Math.PI);
+      const ridgeSharp = Math.pow(profile, 1.08);
+      for (let a = 0; a <= segsA; a++) {
+        const at = a / segsA;
+        const ang = at * Math.PI * 2;
+        const n1 = Math.pow(ridgedNoise(ang, 5.0, phase), 1.45);
+        const n2 = Math.pow(ridgedNoise(ang, 11.0, phase * 1.7 + 0.9), 1.65);
+        const n3 = Math.pow(ridgedNoise(ang, 23.0, phase * 2.3 - 0.6), 1.5);
+        const n4 = Math.sin(ang * 39.0 + rt * 11.0 + phase) * 0.5 + 0.5;
+        const gully = Math.sin(ang * 29.0 + rt * 6.5 - phase) * 0.5;
+
+        // Asymmetric natural valley + jagged Dolomite/Alpine peak silhouette
+        const peakEnv = 0.52 + n1 * 0.42 + n2 * 0.28 + n3 * 0.14;
+        const spurPush = (n2 * 0.5 + gully * 0.5) * 32 * Math.sin(rt * Math.PI);
+        const rad = innerRad + rt * depth + spurPush;
+        const rawH = heightBase + peakEnv * heightAmp;
+        const y = -18 + ridgeSharp * rawH + (n4 - 0.5) * 14 * profile + gully * 9 * profile * (1.0 - Math.abs(rt - 0.46) * 2.0);
+
+        pos.push(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+        uv.push(at * 28.0, rt * 4.5);
+
+        // Geological elevation + crevice shading (deep pine base -> weathered granite -> subtle dusted ridges)
+        const hNorm = THREE.MathUtils.clamp((y + 4) / (heightBase + heightAmp * 1.12), 0, 1);
+        const crevice = THREE.MathUtils.clamp(0.76 + (n4 * 0.24) + (gully * 0.14), 0.66, 1.08);
+        if (hNorm < 0.34) {
+          cTmp.copy(cBase).lerp(cRock, THREE.MathUtils.smoothstep(hNorm, 0.08, 0.34));
+        } else {
+          const snowAmt = THREE.MathUtils.smoothstep(hNorm + gully * 0.08, snowStart, snowEnd);
+          cTmp.copy(cRock).lerp(cPeak, snowAmt * 0.82);
+        }
+        // Subtle darker inner shadow on valley floors + cool depth tint
+        cTmp.multiplyScalar(crevice);
+        col.push(cTmp.r, cTmp.g, cTmp.b);
+      }
     }
+
+    const stride = segsA + 1;
+    for (let r = 0; r < segsR; r++) {
+      for (let a = 0; a < segsA; a++) {
+        const i0 = r * stride + a;
+        const i1 = i0 + 1;
+        const i2 = i0 + stride;
+        const i3 = i2 + 1;
+        idx.push(i0, i2, i1, i1, i2, i3);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+
+    const rockDiff = textures.rock.map.clone();
+    rockDiff.wrapS = rockDiff.wrapT = THREE.RepeatWrapping;
+    rockDiff.needsUpdate = true;
+
+    const matOpts = {
+      map: rockDiff,
+      vertexColors: true,
+      roughness: roughnessVal,
+      metalness: 0.03,
+      fog: true,
+      side: THREE.DoubleSide,
+    };
+    if (withNormalMap && textures.rock.normalMap) {
+      const rockNor = textures.rock.normalMap.clone();
+      rockNor.wrapS = rockNor.wrapT = THREE.RepeatWrapping;
+      rockNor.needsUpdate = true;
+      matOpts.normalMap = rockNor;
+      matOpts.normalScale = new THREE.Vector2(1.45, 1.45);
+    }
+    if (withNormalMap && textures.rock.roughnessMap) {
+      const rockRgh = textures.rock.roughnessMap.clone();
+      rockRgh.wrapS = rockRgh.wrapT = THREE.RepeatWrapping;
+      rockRgh.needsUpdate = true;
+      matOpts.roughnessMap = rockRgh;
+    }
+
+    const mat = new THREE.MeshStandardMaterial(matOpts);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = name;
+    group.add(mesh);
+    return { mesh, mat, baseColor: cBase, rockColor: cRock, peakColor: cPeak };
   }
-  const ridgeGeo = new THREE.BufferGeometry();
-  ridgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(ridgePos, 3));
-  ridgeGeo.setAttribute('color', new THREE.Float32BufferAttribute(ridgeCol, 3));
-  ridgeGeo.setIndex(ridgeIdx);
-  ridgeGeo.computeVertexNormals();
-  const ridgeMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.94,
-    metalness: 0.02,
-    side: THREE.DoubleSide,
+
+  // Layer 1: Detailed craggy granite & forested foothill range (normal-mapped rock!)
+  const midMountains = buildMountainRing({
+    name: 'AlpineMidRange',
+    innerRad: isStraight ? 500 : 340,
+    depth: 225,
+    segsA: 192,
+    segsR: 12,
+    heightBase: 58,
+    heightAmp: 78,
+    phase: 0.45,
+    baseColorHex: 0x3f4e3d,   // Muted alpine pine lower slopes
+    rockColorHex: 0x6f747b,   // Natural weathered granite slate
+    peakColorHex: 0xc8d2de,   // Subtle dusted stone (NOT stark cartoon snow cones!)
+    snowStart: 0.68,
+    snowEnd: 0.94,
+    withNormalMap: true,
+    roughnessVal: 0.93,
   });
-  const ridgeMesh = new THREE.Mesh(ridgeGeo, ridgeMat);
-  ridgeMesh.name = 'AlpineMountainRing';
-  group.add(ridgeMesh);
+
+  // Layer 2: Distant misty atmospheric peak skyline for genuine aerial perspective parallax!
+  const farMountains = buildMountainRing({
+    name: 'AlpineFarRange',
+    innerRad: isStraight ? 660 : 495,
+    depth: 245,
+    segsA: 180,
+    segsR: 10,
+    heightBase: 105,
+    heightAmp: 125,
+    phase: 2.15,
+    baseColorHex: 0x647a90,   // Cool aerial-perspective valley haze
+    rockColorHex: 0x8298ae,   // Misty blue-slate distance granite
+    peakColorHex: 0xcad8e6,   // Soft sunlit high alpine ridges
+    snowStart: 0.62,
+    snowEnd: 0.92,
+    withNormalMap: false,
+    roughnessVal: 0.96,
+  });
 
   // Sculpted photoscanned coastal rock boulders ringing the alpine lake shore & cliffside bends
   const boulderGeo = new THREE.DodecahedronGeometry(2.6, 1);
@@ -828,7 +910,36 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   pitOverhang.position.set(-1.0, 7.6, 0);
   pitOverhang.castShadow = true;
   pitGroup.add(pitOverhang);
-  const bayMat = new THREE.MeshBasicMaterial({ color: 0xffe4b5 });
+  // Modern motorsport pit garage bay roller-door canvas texture
+  const bayCanvas = document.createElement('canvas');
+  bayCanvas.width = 256; bayCanvas.height = 128;
+  const bCtx = bayCanvas.getContext('2d');
+  const bGrad = bCtx.createLinearGradient(0, 0, 0, 128);
+  bGrad.addColorStop(0, '#171c24');
+  bGrad.addColorStop(0.55, '#252c36');
+  bGrad.addColorStop(1, '#141820');
+  bCtx.fillStyle = bGrad;
+  bCtx.fillRect(0, 0, 256, 128);
+  // Subtle recessed ribbed roller shutter slats
+  for (let sy = 8; sy < 120; sy += 7) {
+    bCtx.fillStyle = sy % 14 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.32)';
+    bCtx.fillRect(10, sy, 236, 2);
+  }
+  // Crisp overhead pit LED header strip + side steel frame posts
+  bCtx.fillStyle = '#0e1218';
+  bCtx.fillRect(0, 0, 10, 128);
+  bCtx.fillRect(246, 0, 10, 128);
+  bCtx.fillStyle = '#dce8f5';
+  bCtx.fillRect(14, 4, 228, 5);
+  const bayTex = new THREE.CanvasTexture(bayCanvas);
+  bayTex.colorSpace = THREE.SRGBColorSpace;
+  const bayMat = new THREE.MeshStandardMaterial({
+    map: bayTex,
+    roughness: 0.42,
+    metalness: 0.52,
+    emissive: 0xffe4be,
+    emissiveIntensity: 0.08,
+  });
   for (let b = -3; b <= 3; b++) {
     const bay = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 3.6), bayMat);
     bay.position.set(3.29, 1.9, b * 10);
@@ -906,27 +1017,27 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   }
   group.add(pierGroup);
 
-  // --- 7. REALISTIC BOTANICAL MEDITERRANEAN TREES (Layered Organic Cypress, Branching Oaks & Shrubs) ---
+  // --- 7. REALISTIC BOTANICAL MEDITERRANEAN TREES (Sunlit Pine/Cypress, Branching Oaks & Shrubs — zero black triple-multiply!) ---
   const leafMat = createTranslucentFoliageMaterial({
     map: textures.leaf,
     color: 0xffffff,
-    translucencyColor: 0xcbe256,
+    translucencyColor: 0x9ab062,
     sunDirection: RACE_CONFIG.sunDirection,
     alphaTest: 0.36,
     csm,
   });
   const cypressMat = createTranslucentFoliageMaterial({
     map: textures.leaf,
-    color: 0x628044,
-    translucencyColor: 0x8fb846,
+    color: 0xffffff,
+    translucencyColor: 0x7c9656,
     sunDirection: RACE_CONFIG.sunDirection,
     alphaTest: 0.32,
     csm,
   });
   const bushMat = createTranslucentFoliageMaterial({
     map: textures.leaf,
-    color: 0x6a8348,
-    translucencyColor: 0xb6d14c,
+    color: 0x8ea46e,
+    translucencyColor: 0x8da45c,
     sunDirection: RACE_CONFIG.sunDirection,
     alphaTest: 0.34,
     csm,
@@ -949,25 +1060,14 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
 
   for (let i = 0; i < 580; i++) {
     const ang = treeRand() * Math.PI * 2;
-    const rad = 110 + treeRand() * 220;
+    const rad = isStraight ? (140 + treeRand() * 340) : (110 + treeRand() * 220);
     const tx = 10 + Math.cos(ang) * rad;
     const tz = 5 + Math.sin(ang) * rad;
     const { dist, st } = nearestStationDist(tx, tz);
     if (dist < barrierHalfW + 10.5) continue;
     if (Math.hypot(tx - st0.pos.x, tz - st0.pos.z) < 62 && Math.abs(tx - st0.pos.x) < 65) continue;
-    const hill =
-      Math.sin(tx * 0.014) * Math.cos(tz * 0.016) * 14 +
-      Math.sin(tx * 0.031 + tz * 0.022) * 5.2 +
-      Math.cos(tx * 0.008 - tz * 0.012) * 18;
-    const radC = Math.hypot(tx - 10, tz - 5);
-    const outerRise = Math.pow(Math.max(0, (radC - 210) / 210), 1.65) * 92;
-    const lakeFactor = THREE.MathUtils.smoothstep(radC, 78, 148);
-    let ty = THREE.MathUtils.lerp(-5.2, 2.0 + hill * 0.55 + outerRise, lakeFactor);
-    if (dist < barrierHalfW + 14) {
-      const roadBlend = 1.0 - THREE.MathUtils.smoothstep(dist, barrierHalfW + 1.0, barrierHalfW + 14);
-      ty = THREE.MathUtils.lerp(ty, st.pos.y - 0.68, roadBlend);
-    }
-    if (ty < RACE_CONFIG.lakeLevel + 0.5) continue;
+    const ty = computeTerrainHeight(tx, tz, dist, st) - 0.18;
+    if (!isStraight && ty < RACE_CONFIG.lakeLevel + 0.5) continue;
 
     const scale = 0.85 + treeRand() * 0.72;
     const rChoice = treeRand();
@@ -997,7 +1097,7 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   const cTrunks = new THREE.InstancedMesh(cTrunkGeo, trunkMat, cypressData.length);
   const cCards = new THREE.InstancedMesh(cCardGeo, cypressMat, cypressData.length * 9);
   const cColor = new THREE.Color();
-  const cPalette = [0x4c6836, 0x5c7a3e, 0x3f5b2d, 0x6a8645];
+  const cPalette = [0x6f8b5a, 0x7c9866, 0x617a4d, 0x889c6c];
   cypressData.forEach((d, i) => {
     dummy.position.set(d.x, d.y + 1.5 * d.s, d.z);
     dummy.rotation.set(0, d.r, 0);
@@ -1034,7 +1134,7 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   const oTrunks = new THREE.InstancedMesh(oTrunkGeo, trunkMat, oakData.length);
   const oBranches = new THREE.InstancedMesh(oBranchGeo, trunkMat, oakData.length * 3);
   const oLeaves = new THREE.InstancedMesh(cardGeo, leafMat, oakData.length * 8);
-  const oakPalette = [0x6f8f43, 0x7e9e4c, 0x5c7a38, 0x919e45, 0x628546];
+  const oakPalette = [0x829b64, 0x90a870, 0x738c58, 0x99a66c, 0x7a9660];
   const oColor = new THREE.Color();
 
   oakData.forEach((d, i) => {
@@ -1324,9 +1424,25 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
     const snow = weatherPreset.snowTint || 0;
     const wet = (trackPreset.roadWetness || 0.45) * (weatherPreset.wetMult !== undefined ? weatherPreset.wetMult : 0.5);
     // Tint terrain toward crisp track biome or fresh alpine snow!
-    const tCol = new THREE.Color(trackPreset.terrainTint || 0x9aa378);
+    const tCol = new THREE.Color(trackPreset.terrainTint || 0x6f7f56);
     if (snow > 0.01) tCol.lerp(new THREE.Color(0xeef4fa), snow);
     grassMat.color.copy(tCol);
+
+    // Biome-adapt the textured mountain ranges for completely authentic regional color palettes
+    const tid = trackPreset.id || 'coastal';
+    let midTint = 0xffffff;
+    let farTint = 0xdce7f2;
+    if (tid === 'desert') { midTint = 0xd49d72; farTint = 0xdfb996; }
+    else if (tid === 'mountain') { midTint = 0xdbe6f2; farTint = 0xe6eff8; }
+    else if (tid === 'forest') { midTint = 0xbfd0bf; farTint = 0xcad8cf; }
+    else if (tid === 'nightcity') { midTint = 0x3e4963; farTint = 0x2c3652; }
+    else if (tid === 'city') { midTint = 0xcfc7c8; farTint = 0xd8ccd4; }
+    midMountains.mat.color.setHex(midTint);
+    farMountains.mat.color.setHex(farTint);
+    if (snow > 0.01) {
+      midMountains.mat.color.lerp(new THREE.Color(0xf0f5fa), snow * 0.65);
+      farMountains.mat.color.lerp(new THREE.Color(0xf0f5fa), snow * 0.72);
+    }
 
     const aCol = new THREE.Color(0xc2c8d0);
     if (snow > 0.01) aCol.lerp(new THREE.Color(0xdce6f0), snow * 0.48);

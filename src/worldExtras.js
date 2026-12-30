@@ -23,26 +23,28 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
   const barrierHalfW = halfW + 5.5;
   const dummy = new THREE.Object3D();
 
-  // --- 1. HIGH-QUALITY CITY DISTRICTS ---
+  // --- 1. PHOTOREALISTIC ARCHITECTURAL CITY DISTRICTS ---
   const towerMatA = new THREE.MeshPhysicalMaterial({
     map: textures.glassTowerA,
-    emissive: 0xffe4b5,
-    emissiveMap: textures.glassTowerA,
-    emissiveIntensity: 0.14,
-    roughness: 0.14,
-    metalness: 0.65,
+    emissive: 0xfff0d4,
+    emissiveMap: textures.glassTowerEmissiveA || textures.glassTowerA,
+    emissiveIntensity: 0.04,
+    roughness: 0.11,
+    metalness: 0.78,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.35,
   });
   const towerMatB = new THREE.MeshPhysicalMaterial({
     map: textures.glassTowerB,
-    emissive: 0xd8ecff,
-    emissiveMap: textures.glassTowerB,
-    emissiveIntensity: 0.14,
-    roughness: 0.16,
-    metalness: 0.62,
+    emissive: 0xe6f0ff,
+    emissiveMap: textures.glassTowerEmissiveB || textures.glassTowerB,
+    emissiveIntensity: 0.04,
+    roughness: 0.13,
+    metalness: 0.76,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 1.3,
   });
   const cityMats = [
     new THREE.MeshStandardMaterial({ map: textures.cityLimestone, roughness: 0.82, metalness: 0.04 }),
@@ -76,8 +78,8 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
     plazas: [],
   };
   const neonMats = neonSigns.map((col) => new THREE.MeshBasicMaterial({ color: col }));
-  const awningRedMat = new THREE.MeshStandardMaterial({ color: 0xc2352c, roughness: 0.75 });
-  const awningBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4f8a, roughness: 0.75 });
+  const awningRedMat = new THREE.MeshStandardMaterial({ color: 0x3b3f47, roughness: 0.55, metalness: 0.45 });
+  const awningBlueMat = new THREE.MeshStandardMaterial({ color: 0x4b4338, roughness: 0.58, metalness: 0.35 });
 
   const _m = new THREE.Matrix4();
   const _q = new THREE.Quaternion();
@@ -104,20 +106,35 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
       ? (variantIdx % 2 === 0 ? cityBuckets.towerA : cityBuckets.towerB)
       : cityBuckets[`facade${variantIdx % 3}`];
 
-    pushBox(bodyBucket, x, y, z, yaw, 0, (h - 10) * 0.5, 0, w, h + 10, d);
-    pushBox(cityBuckets.crowns, x, y, z, yaw, 0, h + 0.3, 0, w + 0.6, 0.9, d + 0.6);
-
     if (isTower) {
-      const topH = 4 + rand() * 8;
-      pushBox(bodyBucket, x, y, z, yaw, 0, h + topH * 0.5, 0, w * 0.68, topH, d * 0.68);
-      pushBox(cityBuckets[`neon${variantIdx % 4}`], x, y, z, yaw, 0, h + topH - 0.5, 0, w * 0.72, 0.55, d * 0.72);
-      if (rand() > 0.45) {
-        pushBox(cityBuckets.spires, x, y, z, yaw, 0, h + topH + 5.5, 0, 0.45, 11, 0.45);
+      // Modern stepped skyscraper: grounded wide podium + sleek shaft + tapered setback + penthouse crown
+      const podH = 6.5 + rand() * 3.0;
+      pushBox(bodyBucket, x, y, z, yaw, 0, (podH - 12) * 0.5, 0, w * 1.18, podH + 12, d * 1.18);
+      pushBox(cityBuckets.crowns, x, y, z, yaw, 0, podH + 0.25, 0, w * 1.21, 0.55, d * 1.21);
+
+      const mainH = h * 0.74;
+      pushBox(bodyBucket, x, y, z, yaw, 0, podH + mainH * 0.5, 0, w, mainH, d);
+      pushBox(cityBuckets.crowns, x, y, z, yaw, 0, podH + mainH + 0.2, 0, w + 0.5, 0.65, d + 0.5);
+
+      const upperH = h * 0.26;
+      const uw = w * (0.72 + (variantIdx % 3) * 0.05);
+      const ud = d * (0.72 + ((variantIdx + 1) % 3) * 0.05);
+      pushBox(bodyBucket, x, y, z, yaw, 0, podH + mainH + upperH * 0.5, 0, uw, upperH, ud);
+
+      const topY = podH + mainH + upperH;
+      pushBox(cityBuckets.crowns, x, y, z, yaw, 0, topY + 0.45, 0, uw + 0.4, 1.0, ud + 0.4);
+      // Recessed rooftop mechanical penthouse & subtle parapet accent strip
+      pushBox(cityBuckets.hvacs, x, y, z, yaw, 0, topY + 2.1, 0, uw * 0.58, 2.6, ud * 0.58);
+      pushBox(cityBuckets[`neon${variantIdx % 4}`], x, y, z, yaw, 0, topY - 0.15, 0, uw + 0.22, 0.34, ud + 0.22);
+      if (rand() > 0.52) {
+        pushBox(cityBuckets.spires, x, y, z, yaw, 0, topY + 7.2, 0, 0.34, 10.5, 0.34);
       }
     } else {
-      pushBox(cityBuckets.hvacs, x, y, z, yaw, w * 0.14, h + 1.1, -d * 0.1, w * 0.32, 1.8, d * 0.28);
+      pushBox(bodyBucket, x, y, z, yaw, 0, (h - 10) * 0.5, 0, w, h + 10, d);
+      pushBox(cityBuckets.crowns, x, y, z, yaw, 0, h + 0.3, 0, w + 0.5, 0.75, d + 0.5);
+      pushBox(cityBuckets.hvacs, x, y, z, yaw, w * 0.14, h + 1.0, -d * 0.1, w * 0.32, 1.5, d * 0.28);
       const awnBucket = variantIdx % 2 === 0 ? cityBuckets.awningsRed : cityBuckets.awningsBlue;
-      pushBox(awnBucket, x, y, z, yaw, 0, 4.2, d * 0.5 + 0.7, w + 0.4, 0.35, 1.9, 0.22);
+      pushBox(awnBucket, x, y, z, yaw, 0, 3.8, d * 0.5 + 0.55, w + 0.2, 0.22, 1.35, 0.08);
     }
   }
 
@@ -166,10 +183,18 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
   const spireGeo = new THREE.CylinderGeometry(0.26, 0.75, 1, 6);
   const cityShadowIMs = [];
 
-  function flushBucket(bucket, mat, geo = unitBoxGeo, castSh = false, recvSh = false) {
+  function flushBucket(bucket, mat, geo = unitBoxGeo, castSh = false, recvSh = false, glassTints = null) {
     if (!bucket.length) return null;
     const im = new THREE.InstancedMesh(geo, mat, bucket.length);
-    for (let i = 0; i < bucket.length; i++) im.setMatrixAt(i, bucket[i]);
+    const tmpCol = glassTints ? new THREE.Color() : null;
+    for (let i = 0; i < bucket.length; i++) {
+      im.setMatrixAt(i, bucket[i]);
+      if (glassTints) {
+        tmpCol.setHex(glassTints[i % glassTints.length]);
+        im.setColorAt(i, tmpCol);
+      }
+    }
+    if (glassTints && im.instanceColor) im.instanceColor.needsUpdate = true;
     im.castShadow = castSh;
     im.receiveShadow = recvSh;
     im.frustumCulled = false;
@@ -178,8 +203,10 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
     return im;
   }
 
-  flushBucket(cityBuckets.towerA, towerMatA, unitBoxGeo, true, true);
-  flushBucket(cityBuckets.towerB, towerMatB, unitBoxGeo, true, true);
+  const towerTintsA = [0xdbe7f2, 0xc8d9ea, 0xe8eff5, 0xbecfd9];
+  const towerTintsB = [0xd6d9de, 0xc4cdd6, 0xe0dad0, 0xbfc7cf];
+  flushBucket(cityBuckets.towerA, towerMatA, unitBoxGeo, true, true, towerTintsA);
+  flushBucket(cityBuckets.towerB, towerMatB, unitBoxGeo, true, true, towerTintsB);
   flushBucket(cityBuckets.facade0, cityMats[0], unitBoxGeo, true, true);
   flushBucket(cityBuckets.facade1, cityMats[1], unitBoxGeo, true, true);
   flushBucket(cityBuckets.facade2, cityMats[2], unitBoxGeo, true, true);
@@ -540,10 +567,10 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
   }
 
   function setCityGlow(intensity = 0.0) {
-    towerMatA.emissiveIntensity = 0.18 + intensity * 0.55;
-    towerMatB.emissiveIntensity = 0.18 + intensity * 0.55;
-    towerMatA.envMapIntensity = 1.0 + intensity * 0.65;
-    towerMatB.envMapIntensity = 1.0 + intensity * 0.65;
+    towerMatA.emissiveIntensity = 0.04 + intensity * 0.92;
+    towerMatB.emissiveIntensity = 0.04 + intensity * 0.88;
+    towerMatA.envMapIntensity = 1.35 + intensity * 0.45;
+    towerMatB.envMapIntensity = 1.30 + intensity * 0.45;
   }
 
   function update(dt, time, cars, audio = null, crashFX = null) {

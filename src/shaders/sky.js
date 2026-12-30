@@ -84,6 +84,10 @@ export function createAtmosphericSky(sunDirection) {
         vec3 col = mix(horizon, midSky, pow(h, 0.38));
         col = mix(col, zenith, pow(h, 1.18));
 
+        // Soft aerial-perspective horizon haze band blending far mountain silhouettes naturally into sky
+        float hazeBand = exp(-h * 14.0) * 0.22;
+        col = mix(col, horizon, hazeBand);
+
         // Mie forward scattering aureole around sun
         float mieWide = pow(sunDot, 5.0) * (1.0 - h * 0.42);
         float mieTight = pow(sunDot, 38.0);

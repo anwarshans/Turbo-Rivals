@@ -35,6 +35,12 @@ export class InputManager {
   constructor() {
     this.keys = new Set();
     this.bindings = this._loadBindings();
+    this.singleMode = false;
+    this.singlePreset = 'wasd'; // 'wasd' | 'arrows' | 'both'
+    try {
+      const sp = localStorage.getItem('vale_single_preset_v1');
+      if (sp === 'wasd' || sp === 'arrows' || sp === 'both') this.singlePreset = sp;
+    } catch {}
     this.p1 = { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false };
     this.p2 = { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false };
     this.touchP1 = { throttle: 0, brake: 0, left: 0, right: 0, handbrake: false, turbo: false };
@@ -177,8 +183,30 @@ export class InputManager {
 
   resetBindings() {
     this.bindings = [ { ...DEFAULT_BINDINGS[0] }, { ...DEFAULT_BINDINGS[1] } ];
+    this.singlePreset = 'wasd';
+    try { localStorage.setItem('vale_single_preset_v1', 'wasd'); } catch {}
     this.saveBindings();
     this._updateStates();
+  }
+
+  setSingleMode(enabled) {
+    this.singleMode = !!enabled;
+  }
+
+  setSinglePreset(preset) {
+    const p = (preset === 'arrows' || preset === 'both') ? preset : 'wasd';
+    this.singlePreset = p;
+    try { localStorage.setItem('vale_single_preset_v1', p); } catch {}
+    if (p === 'arrows') {
+      this.bindings[0] = { ...DEFAULT_BINDINGS[1] };
+      this.bindings[1] = { ...DEFAULT_BINDINGS[0] };
+    } else {
+      this.bindings[0] = { ...DEFAULT_BINDINGS[0] };
+      this.bindings[1] = { ...DEFAULT_BINDINGS[1] };
+    }
+    this.saveBindings();
+    this._updateStates();
+    return p;
   }
 
   startRebind(callback) {
@@ -344,19 +372,20 @@ export class InputManager {
     }
 
     const kb = this.p1;
+    const alt = (this.singleMode && this.singlePreset === 'both') ? this.p2 : null;
     const t = this.touchP1;
-    const brake = Math.max(kb.brake, t.brake, r.brake, gp ? gp.brake : 0);
+    const brake = Math.max(kb.brake, alt ? alt.brake : 0, t.brake, r.brake, gp ? gp.brake : 0);
     const autoThrottle = (this.touchActive && this.autoGas && brake < 0.1) ? 1 : 0;
     const tiltL = (this.tiltEnabled && this.tiltAxis > 0) ? this.tiltAxis : 0;
     const tiltR = (this.tiltEnabled && this.tiltAxis < 0) ? -this.tiltAxis : 0;
 
     return {
-      throttle: Math.max(kb.throttle, t.throttle, r.throttle, gp ? gp.throttle : 0, autoThrottle),
+      throttle: Math.max(kb.throttle, alt ? alt.throttle : 0, t.throttle, r.throttle, gp ? gp.throttle : 0, autoThrottle),
       brake,
-      left: Math.max(kb.left, t.left, r.left, tiltL, gp ? gp.left : 0),
-      right: Math.max(kb.right, t.right, r.right, tiltR, gp ? gp.right : 0),
-      handbrake: kb.handbrake || t.handbrake || r.handbrake || (gp ? gp.handbrake : false),
-      turbo: kb.turbo || t.turbo || r.turbo || (gp ? gp.turbo : false),
+      left: Math.max(kb.left, alt ? alt.left : 0, t.left, r.left, tiltL, gp ? gp.left : 0),
+      right: Math.max(kb.right, alt ? alt.right : 0, t.right, r.right, tiltR, gp ? gp.right : 0),
+      handbrake: kb.handbrake || (alt ? alt.handbrake : false) || t.handbrake || r.handbrake || (gp ? gp.handbrake : false),
+      turbo: kb.turbo || (alt ? alt.turbo : false) || t.turbo || r.turbo || (gp ? gp.turbo : false),
       lookBack: this.lookBack || r.lookBack || (gp ? gp.lookBack : false),
     };
   }
