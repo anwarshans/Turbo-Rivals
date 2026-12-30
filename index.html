@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=31" />
+  <link rel="stylesheet" href="./styles.css?v=32" />
   <script type="importmap">
     {
       "imports": {
@@ -1002,7 +1002,6 @@
               <button id="ps5-so-lights" class="ps5-so-btn lights" type="button">💡 LIGHTS</button>
               <button id="ps5-so-rev" class="ps5-so-btn rev" type="button">🔥 REV</button>
               <button id="ps5-so-neon" class="ps5-so-btn neon" type="button">⚡ NEON</button>
-              <button id="ps5-so-ready" class="ps5-so-btn ready" type="button">✓ READY</button>
             </div>
             <div class="ps5-tp-row">
               <button id="ps5-tp-track-prev" class="ps5-tp-arrow" type="button">‹</button>
@@ -1013,7 +1012,8 @@
               <button id="ps5-so-stage" class="ps5-tp-chip" type="button">STAGE</button>
               <button id="ps5-tp-mode-toggle" class="ps5-tp-chip" type="button"><span id="ps5-tp-mode">2P SPLIT</span></button>
             </div>
-            <button id="ps5-tp-start" class="ps5-tp-start-btn" type="button">START RACE</button>
+            <button id="ps5-so-ready" class="ps5-ready-main-btn" type="button">TAP WHEN READY</button>
+            <div id="ps5-ready-status" class="ps5-ready-status">0/2 READY · HOST STARTS RACE</div>
           </div>
 
           <div id="ps5-tp-race" class="ps5-tp-panel hidden">
@@ -1272,6 +1272,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/boot.js?v=31"></script>
+  <script type="module" src="./src/boot.js?v=32"></script>
 </body>
 </html>

@@ -373,6 +373,7 @@ export class PS5Host {
     this.mqtt = null;
     this.bc = null;
     this.slots = [null, null, null, null]; // Up to 4 wireless controllers (P1–P4)
+    this.maxSlots = 2; // Host enforces selected player count (1..4)
     this.status = 'idle'; // 'idle' | 'connecting' | 'online' | 'local-only' | 'error'
     this._watchdog = null;
     this._lastStatePayload = null;
@@ -531,18 +532,34 @@ export class PS5Host {
     }
   }
 
+  setMaxSlots(n) {
+    const cap = Math.max(1, Math.min(MAX_SLOTS, Math.floor(Number(n) || 2)));
+    this.maxSlots = cap;
+    let changed = false;
+    for (let i = cap; i < MAX_SLOTS; i++) {
+      if (this.slots[i]) {
+        this._sendToSlot(i, { t: 'kicked' });
+        this._closeSlotRtc(this.slots[i]);
+        this.slots[i] = null;
+        changed = true;
+      }
+    }
+    if (changed) this._emitSlots();
+  }
+
   _handleHello(msg, now) {
-    let slotIdx = this.slots.findIndex((s) => s && s.cid === msg.from);
+    const cap = Math.max(1, Math.min(MAX_SLOTS, this.maxSlots || MAX_SLOTS));
+    let slotIdx = this.slots.findIndex((s, i) => i < cap && s && s.cid === msg.from);
     if (slotIdx === -1) {
       const pref = Number(msg.pref);
-      if (Number.isInteger(pref) && pref >= 0 && pref < MAX_SLOTS && !this.slots[pref]) {
+      if (Number.isInteger(pref) && pref >= 0 && pref < cap && !this.slots[pref]) {
         slotIdx = pref;
       } else {
-        slotIdx = this.slots.findIndex((s) => !s);
+        slotIdx = this.slots.findIndex((s, i) => i < cap && !s);
       }
     }
 
-    if (slotIdx === -1) {
+    if (slotIdx === -1 || slotIdx >= cap) {
       this._sendSignal({ t: 'full', to: msg.from });
       return;
     }
@@ -580,11 +597,12 @@ export class PS5Host {
   }
 
   _handleSlotSwap(fromIdx) {
+    const cap = Math.max(1, Math.min(MAX_SLOTS, this.maxSlots || MAX_SLOTS));
     const slot = this.slots[fromIdx];
-    if (!slot) return;
+    if (!slot || cap <= 1) return;
     let targetIdx = -1;
-    for (let offset = 1; offset < MAX_SLOTS; offset++) {
-      const cand = (fromIdx + offset) % MAX_SLOTS;
+    for (let offset = 1; offset < cap; offset++) {
+      const cand = (fromIdx + offset) % cap;
       if (!this.slots[cand]) {
         targetIdx = cand;
         break;

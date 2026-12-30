@@ -2,8 +2,8 @@
  * Full-Screen PlayStation 5 DualSense Wireless Controller UI.
  * Supports both ultra-fast standalone boot (?ps5=CODE) and launching from the showroom.
  */
-import { PS5ControllerLink, normalizeRoomCode } from './ps5Network.js?v=31';
-import { renderCarPreviewSvg } from './carPreviewSvg.js?v=31';
+import { PS5ControllerLink, normalizeRoomCode } from './ps5Network.js?v=32';
+import { renderCarPreviewSvg } from './carPreviewSvg.js?v=32';
 
 const NAME_STORAGE_KEY = 'vale_ps5_ctrl_name_v1';
 const STEER_STORAGE_KEY = 'vale_ps5_steer_v1';
@@ -71,6 +71,7 @@ export class PS5ControllerUI {
     this.btnSoNeon = document.getElementById('ps5-so-neon');
     this.btnSoPaint = document.getElementById('ps5-so-paint');
     this.btnSoReady = document.getElementById('ps5-so-ready');
+    this.readyStatusEl = document.getElementById('ps5-ready-status');
     this.btnSoStage = document.getElementById('ps5-so-stage');
     this.localFlaming = false;
     this._flameTimer = null;
@@ -242,7 +243,6 @@ export class PS5ControllerUI {
     bindActionBtn('ps5-tp-track-prev', 'trackPrev');
     bindActionBtn('ps5-tp-track-next', 'trackNext');
     bindActionBtn('ps5-tp-mode-toggle', 'modeToggle');
-    bindActionBtn('ps5-tp-start', 'start');
     bindActionBtn('ps5-so-lights', 'lights');
     bindActionBtn('ps5-so-neon', 'neon');
     bindActionBtn('ps5-so-paint', 'paint');
@@ -467,7 +467,19 @@ export class PS5ControllerUI {
     this.btnSoLights?.classList.toggle('active', lightsOn);
     this.btnSoNeon?.classList.toggle('active', !!underglowHex);
     this.btnSoReady?.classList.toggle('active', ready);
-    if (this.btnSoReady) this.btnSoReady.textContent = ready ? '✓ READY!' : '✓ READY';
+    if (this.btnSoReady) this.btnSoReady.textContent = ready ? '✓ READY! (TAP TO UNREADY)' : 'TAP WHEN READY';
+    if (this.readyStatusEl) {
+      const rs = this.hostState.readySummary;
+      if (rs) {
+        if (rs.allReady) {
+          this.readyStatusEl.textContent = `ALL ${rs.readyCount}/${rs.requiredCount} READY · WAITING FOR HOST TO START`;
+          this.readyStatusEl.classList.add('all-ready');
+        } else {
+          this.readyStatusEl.textContent = `${rs.readyCount}/${rs.requiredCount} READY · ${rs.connectedCount}/${rs.requiredCount} JOINED`;
+          this.readyStatusEl.classList.remove('all-ready');
+        }
+      }
+    }
   }
 
   _updateTouchpadView() {

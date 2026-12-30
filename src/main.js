@@ -5,30 +5,30 @@ import {
   NPC_DIFFICULTIES, NPC_STYLES, NPC_NAMES,
   RIM_COLORS, CALIPER_COLORS, UNDERGLOW_COLORS, TUNING_UPGRADES,
   TIME_OF_DAY_PRESETS, GAME_MODES,
-} from './config.js?v=31';
-import { ProgressionManager, ACHIEVEMENTS } from './progression.js?v=31';
-import { GameModeController } from './gameModes.js?v=31';
-import { loadAllTextures } from './textures.js?v=31';
-import { createAtmosphericSky } from './shaders/sky.js?v=31';
-import { WaterRippleSystem } from './shaders/water.js?v=31';
-import { VolumetricSmokeSystem } from './shaders/volumetricSmoke.js?v=31';
-import { CrashFXSystem } from './shaders/crashFX.js?v=31';
-import { WeatherSystem } from './shaders/weather.js?v=31';
-import { SplitScreenPostProcess } from './shaders/postProcess.js?v=31';
-import { buildTrack } from './track.js?v=31';
-import { buildWorldExtras } from './worldExtras.js?v=31';
-import { buildCarModel } from './car.js?v=31';
-import { ShowroomStage } from './showroom.js?v=31';
-import { loadVehicleGLB } from './modelLoader.js?v=31';
-import { CarPhysics } from './physics.js?v=31';
-import { AIDriver, TrafficSystem } from './ai.js?v=31';
-import { RaceCamera } from './camera.js?v=31';
-import { InputManager, formatKeyCode } from './input.js?v=31';
-import { AudioEngine } from './audio.js?v=31';
-import { HudManager, formatTime } from './hud.js?v=31';
-import { PS5Host } from './ps5Network.js?v=31';
-import { renderQrToSvg } from './qrCode.js?v=31';
-import { PS5ControllerUI } from './ps5Controller.js?v=31';
+} from './config.js?v=32';
+import { ProgressionManager, ACHIEVEMENTS } from './progression.js?v=32';
+import { GameModeController } from './gameModes.js?v=32';
+import { loadAllTextures } from './textures.js?v=32';
+import { createAtmosphericSky } from './shaders/sky.js?v=32';
+import { WaterRippleSystem } from './shaders/water.js?v=32';
+import { VolumetricSmokeSystem } from './shaders/volumetricSmoke.js?v=32';
+import { CrashFXSystem } from './shaders/crashFX.js?v=32';
+import { WeatherSystem } from './shaders/weather.js?v=32';
+import { SplitScreenPostProcess } from './shaders/postProcess.js?v=32';
+import { buildTrack } from './track.js?v=32';
+import { buildWorldExtras } from './worldExtras.js?v=32';
+import { buildCarModel } from './car.js?v=32';
+import { ShowroomStage } from './showroom.js?v=32';
+import { loadVehicleGLB } from './modelLoader.js?v=32';
+import { CarPhysics } from './physics.js?v=32';
+import { AIDriver, TrafficSystem } from './ai.js?v=32';
+import { RaceCamera } from './camera.js?v=32';
+import { InputManager, formatKeyCode } from './input.js?v=32';
+import { AudioEngine } from './audio.js?v=32';
+import { HudManager, formatTime } from './hud.js?v=32';
+import { PS5Host } from './ps5Network.js?v=32';
+import { renderQrToSvg } from './qrCode.js?v=32';
+import { PS5ControllerUI } from './ps5Controller.js?v=32';
 
 // --- DOM References ---
 const canvas = document.getElementById('game-canvas');
@@ -1109,6 +1109,10 @@ function resetRaceState() {
 function applyPlayerCount(count) {
   humanPlayers = Math.max(1, Math.min(4, Math.floor(Number(count) || 1)));
   gameMode = humanPlayers === 1 ? 'single' : 'multi';
+  if (ps5Host) {
+    ps5Host.setMaxSlots(humanPlayers);
+    for (let i = humanPlayers; i < 4; i++) ps5SlotReady[i] = false;
+  }
   const isSingle = humanPlayers === 1;
   document.querySelectorAll('[data-players]').forEach((b) => b.classList.toggle('active', Number(b.dataset.players) === humanPlayers));
   document.querySelectorAll('[data-ps5-players]').forEach((b) => b.classList.toggle('active', Number(b.dataset.ps5Players) === humanPlayers));
@@ -1128,6 +1132,8 @@ function applyPlayerCount(count) {
     showroomFocus = `p${activeSetupPlayer + 1}`;
   }
   updateSetupSummary();
+  if (ps5Host) updatePS5HostSlotsUI(ps5Host.slots);
+  updateStartButtonsUI();
   syncShowroom(isSingle ? 'p1' : (humanPlayers === 2 ? 'both' : 'p1'));
 }
 
@@ -1171,12 +1177,26 @@ function updateTouchVisibility() {
 
 function startRace() {
   const effectiveHumans = activeRaceMode !== 'race' ? 1 : humanPlayers;
+  // Enforce All-Ready gate when hosting PS5 wireless controllers
+  if (ps5Host && ps5Host.active && (gameState === 'menu' || gameState === 'showoff')) {
+    const gate = getPS5ReadyGate();
+    if (!gate.allReady) {
+      const msg = gate.connectedCount < gate.requiredCount
+        ? `Waiting for players (${gate.connectedCount}/${gate.requiredCount})`
+        : `Waiting for Ready (${gate.readyCount}/${gate.requiredCount})`;
+      audio.playBeep(240, 0.14, 0.16);
+      hud.showToast('NOT EVERYONE READY', msg);
+      updateStartButtonsUI();
+      return;
+    }
+  }
   for (let s = 0; s < effectiveHumans; s++) {
     if (!progression.isUnlocked(CAR_SPECS[selectedCarIdx[s]].id)) {
       hud.showToast(`P${s + 1} CAR LOCKED`, `Unlock or pick another car for P${s + 1}`);
       return;
     }
   }
+  for (let i = 0; i < 4; i++) ps5SlotReady[i] = false;
   audio.unlock();
   audio.playStartup();
   closeMobileDrawers();
@@ -1250,6 +1270,7 @@ function togglePause() {
 
 function goToMenu() {
   gameState = 'menu';
+  for (let i = 0; i < 4; i++) ps5SlotReady[i] = false;
   input.clearTouch();
   resetRaceState();
   startScreen.classList.remove('hidden');
@@ -2508,6 +2529,61 @@ const ps5RoomCodeEl = document.getElementById('ps5-room-code');
 const ps5HostStatusEl = document.getElementById('ps5-host-status');
 const ps5CopyBtn = document.getElementById('btn-ps5-copy-link');
 
+function getPS5ReadyGate() {
+  const requiredCount = Math.max(1, Math.min(4, humanPlayers));
+  if (!ps5Host || !ps5Host.active) {
+    return { active: false, requiredCount, connectedCount: requiredCount, readyCount: requiredCount, allReady: true };
+  }
+  let connectedCount = 0;
+  let readyCount = 0;
+  for (let i = 0; i < requiredCount; i++) {
+    if (ps5Host.slots[i]) {
+      connectedCount++;
+      if (ps5SlotReady[i]) readyCount++;
+    }
+  }
+  return {
+    active: true,
+    requiredCount,
+    connectedCount,
+    readyCount,
+    allReady: connectedCount === requiredCount && readyCount === requiredCount,
+  };
+}
+
+function updateStartButtonsUI() {
+  const gate = getPS5ReadyGate();
+  const hostBtn = document.getElementById('btn-ps5-host-start');
+  const soBtn = document.getElementById('btn-so-start');
+  const mainBtn = document.getElementById('btn-start');
+
+  if (!gate.active) {
+    if (hostBtn) { hostBtn.disabled = false; hostBtn.textContent = 'START RACE'; }
+    if (soBtn) { soBtn.disabled = false; soBtn.textContent = 'START RACE'; }
+    if (mainBtn) {
+      mainBtn.disabled = false;
+      const sp = mainBtn.querySelector('span');
+      if (sp) sp.textContent = 'START RACE';
+    }
+    return;
+  }
+
+  let label = 'START RACE ✓';
+  if (gate.connectedCount < gate.requiredCount) {
+    label = `WAITING PLAYERS ${gate.connectedCount}/${gate.requiredCount}`;
+  } else if (!gate.allReady) {
+    label = `WAITING READY ${gate.readyCount}/${gate.requiredCount}`;
+  }
+
+  if (hostBtn) { hostBtn.disabled = !gate.allReady; hostBtn.textContent = label; }
+  if (soBtn) { soBtn.disabled = !gate.allReady; soBtn.textContent = label; }
+  if (mainBtn) {
+    mainBtn.disabled = !gate.allReady;
+    const sp = mainBtn.querySelector('span');
+    if (sp) sp.textContent = label;
+  }
+}
+
 function buildHostStatePayload() {
   const slotCars = [0, 1, 2, 3].map((i) => {
     const c = CAR_SPECS[selectedCarIdx[i] % CAR_SPECS.length];
@@ -2530,12 +2606,19 @@ function buildHostStatePayload() {
     };
   });
   const cars = slotCars.map((sc) => `${sc.brand ? sc.brand + ' ' : ''}${sc.modelTitle}`.toUpperCase());
+  const gate = getPS5ReadyGate();
   return {
     state: gameState,
     mode: gameMode,
     players: humanPlayers,
     cars,
     slotCars,
+    readySummary: {
+      requiredCount: gate.requiredCount,
+      connectedCount: gate.connectedCount,
+      readyCount: gate.readyCount,
+      allReady: gate.allReady,
+    },
     carName: cars[0],
     trackName: currentTrackPreset.label.toUpperCase(),
   };
@@ -2602,13 +2685,22 @@ function updatePS5HostSlotsUI(slots) {
     const info = slots[i];
     const card = document.getElementById(`ps5-slot-${i}`);
     if (!card) continue;
+    // Only show slots within selected player count (e.g. 2P ONLY shows P1 & P2!)
+    card.classList.toggle('hidden', i >= humanPlayers);
+    if (i >= humanPlayers) {
+      ps5SlotReady[i] = false;
+      continue;
+    }
     const nameEl = card.querySelector('.ps5-slot-name');
     const metaEl = card.querySelector('.ps5-slot-meta');
     const kickBtn = card.querySelector('.ps5-kick-btn');
     if (info) {
       count++;
       card.classList.add('connected');
-      if (nameEl) nameEl.textContent = info.name;
+      const readyTag = ps5SlotReady[i]
+        ? `<span class="ps5-slot-ready-tag ready">✓ READY</span>`
+        : `<span class="ps5-slot-ready-tag">NOT READY</span>`;
+      if (nameEl) nameEl.innerHTML = `${info.name}${readyTag}`;
       const tr = info.transport === 'p2p' ? 'P2P Direct' : 'Cloud Relay';
       const rtt = info.rtt ? ` · ${info.rtt}ms` : '';
       if (metaEl) metaEl.textContent = `${tr}${rtt}`;
@@ -2620,21 +2712,28 @@ function updatePS5HostSlotsUI(slots) {
         updateHudDriverTags();
       }
     } else {
+      ps5SlotReady[i] = false;
       card.classList.remove('connected');
       if (nameEl) nameEl.textContent = 'Waiting...';
-      if (metaEl) metaEl.textContent = i === 0 ? 'Scan QR or code' : 'Optional';
+      if (metaEl) metaEl.textContent = i === 0 ? 'Scan QR or code' : `Waiting for P${i + 1}`;
       kickBtn?.classList.add('hidden');
     }
   }
   if (ps5HostPillText && ps5Host) {
-    ps5HostPillText.textContent = `PS5 HOST · ${ps5Host.code || '----'} · ${count}/4`;
+    ps5HostPillText.textContent = `PS5 HOST · ${ps5Host.code || '----'} · ${count}/${humanPlayers}`;
   }
+  updateStartButtonsUI();
 }
 
 function handlePS5Action(slot, action) {
   const sIdx = Math.max(0, Math.min(3, Number(slot) || 0));
   if (action === 'start') {
-    if (gameState === 'menu' || gameState === 'showoff' || gameState === 'finished' || gameState === 'paused') {
+    // Phones cannot start the race from menu/showoff — only the Host laptop/TV starts once ALL are Ready!
+    if (gameState === 'menu' || gameState === 'showoff') {
+      hud.showToast('HOST STARTS RACE', 'Tap READY on phone first');
+      return;
+    }
+    if (gameState === 'finished' || gameState === 'paused') {
       document.getElementById('ps5-showoff-hud')?.classList.add('hidden');
       ps5Modal?.classList.add('hidden');
       startRace();
@@ -2684,8 +2783,14 @@ function handlePS5Action(slot, action) {
     ps5SlotReady[sIdx] = !ps5SlotReady[sIdx];
     if (ps5SlotReady[sIdx]) audio.playAchievementChime();
     else audio.playUiClick();
+    if (ps5Host) updatePS5HostSlotsUI(ps5Host.slots);
     if (gameState === 'showoff') syncShowoffStage(false);
+    updateStartButtonsUI();
     broadcastPS5State();
+    const gate = getPS5ReadyGate();
+    if (gate.active && gate.allReady) {
+      hud.showToast(`ALL ${gate.requiredCount}/${gate.requiredCount} READY!`, 'Host can now press START RACE');
+    }
   } else if (action === 'pause') {
     if (gameState === 'racing' || gameState === 'countdown' || gameState === 'paused') {
       togglePause();
@@ -2766,6 +2871,7 @@ function initPS5HostUI() {
 
     if (!ps5Host) {
       ps5Host = new PS5Host();
+      ps5Host.setMaxSlots(humanPlayers);
       let prevCount = 0;
       ps5Host.onInput = (slot, st) => input.setRemoteInput(slot, st);
       ps5Host.onAction = (slot, act, p) => handlePS5Action(slot, act, p);
@@ -2787,21 +2893,20 @@ function initPS5HostUI() {
       };
       ps5Host.onSlotsChange = (slots) => {
         updatePS5HostSlotsUI(slots);
-        const cnt = slots.filter(Boolean).length;
+        const cnt = slots.slice(0, humanPlayers).filter(Boolean).length;
         if (cnt > prevCount) {
           audio.playAchievementChime();
-          const newest = [...slots].filter(Boolean).pop();
-          hud.showToast('CONTROLLER CONNECTED', newest ? `${newest.name} (${cnt}/4)` : `${cnt}/4 Connected`);
-          if (cnt > humanPlayers) {
-            activeRaceMode = 'race';
-            applyPlayerCount(cnt);
-          }
+          const newest = [...slots.slice(0, humanPlayers)].filter(Boolean).pop();
+          hud.showToast('CONTROLLER CONNECTED', newest ? `${newest.name} (${cnt}/${humanPlayers})` : `${cnt}/${humanPlayers} Connected`);
           broadcastPS5State();
         } else if (cnt < prevCount) {
-          hud.showToast('CONTROLLER LEFT', `${cnt}/4 Connected`);
+          hud.showToast('CONTROLLER LEFT', `${cnt}/${humanPlayers} Connected`);
+          broadcastPS5State();
         }
         prevCount = cnt;
       };
+    } else {
+      ps5Host.setMaxSlots(humanPlayers);
     }
 
     if (ps5RoomCodeEl) ps5RoomCodeEl.textContent = '....';
@@ -2815,6 +2920,7 @@ function initPS5HostUI() {
       } catch {}
     }
     ps5HostPill?.classList.remove('hidden');
+    updatePS5HostSlotsUI(ps5Host.slots);
     updateTouchVisibility();
     broadcastPS5State();
   });
@@ -2918,9 +3024,11 @@ function initPS5HostUI() {
   });
   document.getElementById('btn-ps5-host-stop')?.addEventListener('click', () => {
     if (ps5Host) ps5Host.stop();
+    for (let i = 0; i < 4; i++) ps5SlotReady[i] = false;
     input.clearRemote();
     ps5HostPill?.classList.add('hidden');
     ps5Modal?.classList.add('hidden');
+    updateStartButtonsUI();
     updateTouchVisibility();
   });
 }
