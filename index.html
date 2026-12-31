@@ -6,12 +6,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Turbo Rivals" />
   <meta name="theme-color" content="#0b0e13" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
   <title>Turbo Rivals — Motorsport Showroom &amp; 3D Racing</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=48" />
+  <link rel="stylesheet" href="./styles.css?v=53" />
   <script type="importmap">
     {
       "imports": {
@@ -29,7 +33,7 @@
       <div class="bl-logo">TURBO RIVALS</div>
       <div class="bl-spinner" aria-hidden="true"></div>
       <div class="bl-title">WARMING UP SHOWROOM</div>
-      <div class="bl-sub">Loading 3D studio lighting, reflections &amp; 5 supercars...</div>
+      <div class="bl-sub">Loading 3D studio lighting, reflections &amp; 9 supercars...</div>
       <button id="btn-boot-reload" class="btn-primary hidden" type="button" onclick="location.reload()">RELOAD GAME</button>
     </div>
   </div>
@@ -287,6 +291,7 @@
     <!-- Shared Center Minimap + Mode Banner + Camera/Distance + FPS / Pause button -->
     <button id="fps-badge" class="fps-badge" title="Pause / Settings (P or Esc)">60 FPS · HIGH</button>
     <div id="hud-meta-strip" class="hud-meta-strip">
+      <button id="btn-hud-back" class="hud-mini-btn back" type="button" title="Back / Pause (Esc)">&larr; BACK</button>
       <button id="btn-hud-cam" class="hud-mini-btn" type="button" title="Switch Camera (C)">CAM: <span id="hud-cam-label">CHASE</span></button>
       <button id="btn-hud-reset" class="hud-mini-btn" type="button" title="Reset Car to Track (T)">RESET (T)</button>
       <span id="hud-distance" class="hud-dist-pill">0.00 KM</span>
@@ -1029,34 +1034,38 @@
         <!-- Center DualSense Touchpad (Live Telemetry & Couch Controls) -->
         <div class="ps5-touchpad">
           <div id="ps5-tp-menu" class="ps5-tp-panel">
-            <div class="ps5-tp-kicker" id="ps5-tp-kicker">SHOW-OFF &amp; GARAGE</div>
-            <div id="ps5-car-preview" class="ps5-car-stage"></div>
-            <div class="ps5-car-info">
-              <div id="ps5-tp-car-title" class="ps5-car-title">FERRARI F40</div>
-              <div id="ps5-tp-car-meta" class="ps5-car-meta">471 HP · 324 KM/H · 3.7s</div>
+            <div class="ps5-lobby-left">
+              <div class="ps5-tp-kicker" id="ps5-tp-kicker">SHOW-OFF &amp; GARAGE</div>
+              <div id="ps5-car-preview" class="ps5-car-stage"></div>
+              <div class="ps5-car-info">
+                <div id="ps5-tp-car-title" class="ps5-car-title">FERRARI F40</div>
+                <div id="ps5-tp-car-meta" class="ps5-car-meta">471 HP · 324 KM/H · 3.7s</div>
+              </div>
             </div>
-            <div class="ps5-tp-row">
-              <button id="ps5-tp-car-prev" class="ps5-tp-arrow" type="button">‹</button>
-              <span id="ps5-tp-car" class="ps5-tp-val">F40</span>
-              <button id="ps5-tp-car-next" class="ps5-tp-arrow" type="button">›</button>
-              <button id="ps5-so-paint" class="ps5-so-mini" type="button">🎨 PAINT</button>
+            <div class="ps5-lobby-right">
+              <div class="ps5-tp-row">
+                <button id="ps5-tp-car-prev" class="ps5-tp-arrow" type="button">‹</button>
+                <span id="ps5-tp-car" class="ps5-tp-val">F40</span>
+                <button id="ps5-tp-car-next" class="ps5-tp-arrow" type="button">›</button>
+                <button id="ps5-so-paint" class="ps5-so-mini" type="button">🎨 PAINT</button>
+              </div>
+              <div class="ps5-so-actions">
+                <button id="ps5-so-lights" class="ps5-so-btn lights" type="button">💡 LIGHTS</button>
+                <button id="ps5-so-rev" class="ps5-so-btn rev" type="button">🔥 REV</button>
+                <button id="ps5-so-neon" class="ps5-so-btn neon" type="button">⚡ NEON</button>
+              </div>
+              <div class="ps5-tp-row">
+                <button id="ps5-tp-track-prev" class="ps5-tp-arrow" type="button">‹</button>
+                <span id="ps5-tp-track" class="ps5-tp-val">COASTAL</span>
+                <button id="ps5-tp-track-next" class="ps5-tp-arrow" type="button">›</button>
+              </div>
+              <div class="ps5-tp-dual">
+                <button id="ps5-so-stage" class="ps5-tp-chip" type="button">STAGE</button>
+                <button id="ps5-tp-mode-toggle" class="ps5-tp-chip" type="button"><span id="ps5-tp-mode">2P SPLIT</span></button>
+              </div>
+              <button id="ps5-so-ready" class="ps5-ready-main-btn" type="button">TAP WHEN READY</button>
+              <div id="ps5-ready-status" class="ps5-ready-status">0/2 READY · HOST STARTS RACE</div>
             </div>
-            <div class="ps5-so-actions">
-              <button id="ps5-so-lights" class="ps5-so-btn lights" type="button">💡 LIGHTS</button>
-              <button id="ps5-so-rev" class="ps5-so-btn rev" type="button">🔥 REV</button>
-              <button id="ps5-so-neon" class="ps5-so-btn neon" type="button">⚡ NEON</button>
-            </div>
-            <div class="ps5-tp-row">
-              <button id="ps5-tp-track-prev" class="ps5-tp-arrow" type="button">‹</button>
-              <span id="ps5-tp-track" class="ps5-tp-val">COASTAL</span>
-              <button id="ps5-tp-track-next" class="ps5-tp-arrow" type="button">›</button>
-            </div>
-            <div class="ps5-tp-dual">
-              <button id="ps5-so-stage" class="ps5-tp-chip" type="button">STAGE</button>
-              <button id="ps5-tp-mode-toggle" class="ps5-tp-chip" type="button"><span id="ps5-tp-mode">2P SPLIT</span></button>
-            </div>
-            <button id="ps5-so-ready" class="ps5-ready-main-btn" type="button">TAP WHEN READY</button>
-            <div id="ps5-ready-status" class="ps5-ready-status">0/2 READY · HOST STARTS RACE</div>
           </div>
 
           <div id="ps5-tp-race" class="ps5-tp-panel hidden">
@@ -1248,6 +1257,7 @@
 
       <div class="modal-actions">
         <button id="btn-resume" class="btn-primary">RESUME</button>
+        <button id="btn-pause-install-app" class="btn-secondary pwa-settings-btn" type="button">INSTALL AS APP</button>
         <div class="modal-actions row">
           <button id="btn-restart" class="btn-secondary">RESTART</button>
           <button id="btn-reset-settings" class="btn-secondary">RESET</button>
@@ -1371,6 +1381,24 @@
     </div>
   </div>
 
-  <script type="module" src="./src/boot.js?v=48"></script>
+  <!-- INSTALL AS WEB APP (PWA) POPUP -->
+  <div id="pwa-install-popup" class="pwa-popup hidden" role="dialog" aria-label="Install Turbo Rivals App">
+    <button id="btn-pwa-close" class="pwa-close" type="button" aria-label="Close install popup">&times;</button>
+    <div class="pwa-popup-head">
+      <img src="./assets/icons/icon-192.png" alt="Turbo Rivals App Icon" class="pwa-icon" />
+      <div class="pwa-meta">
+        <div class="pwa-kicker">WEB APP</div>
+        <div class="pwa-title">INSTALL TURBO RIVALS</div>
+        <div id="pwa-status-note" class="pwa-sub">Play fullscreen like a native app &middot; Fast launch</div>
+      </div>
+    </div>
+    <div id="pwa-guide" class="pwa-guide hidden"></div>
+    <div class="pwa-actions">
+      <button id="btn-pwa-install" class="pwa-btn-install" type="button">INSTALL APP</button>
+      <button id="btn-pwa-later" class="pwa-btn-later" type="button">NOT NOW</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/boot.js?v=53"></script>
 </body>
 </html>

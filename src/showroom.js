@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { buildCarModel } from './car.js?v=48';
-import { loadVehicleGLB } from './modelLoader.js?v=48';
+import { buildCarModel } from './car.js?v=53';
+import { loadVehicleGLB } from './modelLoader.js?v=53';
 
 const CAMERA_PRESETS = {
   hero:  { yaw: 0.64, pitch: 0.15, dist: 5.45, yOff: 0.56, label: 'HERO' },
@@ -1112,8 +1112,8 @@ export class ShowroomStage {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
 
-    // Auto-pull camera back slightly in portrait mobile viewports, and guarantee full lineup fit in Show-Off mode!
-    const portraitBoost = aspect < 1.0 ? Math.min(1.62, (1.0 / Math.max(0.50, aspect)) * 0.86) : 1.0;
+    // Auto-pull camera back generously in portrait mobile viewports so the FULL supercar fits cleanly nose-to-wing!
+    const portraitBoost = aspect < 1.0 ? Math.min(2.38, (1.0 / Math.max(0.40, aspect)) * 0.96) : 1.0;
     let effDist = this.dist * portraitBoost;
     if (this.mode === 'showoff') {
       const cnt = Math.max(1, this.slots.filter(Boolean).length);

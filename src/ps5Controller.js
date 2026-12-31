@@ -2,8 +2,8 @@
  * Full-Screen PlayStation 5 DualSense Wireless Controller UI.
  * Supports both ultra-fast standalone boot (?ps5=CODE) and launching from the showroom.
  */
-import { PS5ControllerLink, normalizeRoomCode } from './ps5Network.js?v=48';
-import { renderCarPreviewSvg } from './carPreviewSvg.js?v=48';
+import { PS5ControllerLink, normalizeRoomCode } from './ps5Network.js?v=53';
+import { renderCarPreviewSvg } from './carPreviewSvg.js?v=53';
 
 const NAME_STORAGE_KEY = 'vale_ps5_ctrl_name_v1';
 const STEER_STORAGE_KEY = 'vale_ps5_steer_v1';

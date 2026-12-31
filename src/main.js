@@ -5,31 +5,31 @@ import {
   NPC_DIFFICULTIES, NPC_STYLES, NPC_NAMES,
   RIM_COLORS, CALIPER_COLORS, UNDERGLOW_COLORS, TUNING_UPGRADES,
   TIME_OF_DAY_PRESETS, GAME_MODES,
-} from './config.js?v=48';
-import { ProgressionManager, ACHIEVEMENTS } from './progression.js?v=48';
-import { GameModeController } from './gameModes.js?v=48';
-import { loadAllTextures } from './textures.js?v=48';
-import { createAtmosphericSky } from './shaders/sky.js?v=48';
-import { WaterRippleSystem } from './shaders/water.js?v=48';
-import { VolumetricSmokeSystem } from './shaders/volumetricSmoke.js?v=48';
-import { CrashFXSystem } from './shaders/crashFX.js?v=48';
-import { WeatherSystem } from './shaders/weather.js?v=48';
-import { SplitScreenPostProcess } from './shaders/postProcess.js?v=48';
-import { buildTrack } from './track.js?v=48';
-import { buildWorldExtras } from './worldExtras.js?v=48';
-import { buildCarModel } from './car.js?v=48';
-import { ShowroomStage } from './showroom.js?v=48';
-import { loadVehicleGLB } from './modelLoader.js?v=48';
-import { CarPhysics } from './physics.js?v=48';
-import { AIDriver, TrafficSystem } from './ai.js?v=48';
-import { RaceCamera } from './camera.js?v=48';
-import { InputManager, formatKeyCode } from './input.js?v=48';
-import { AudioEngine } from './audio.js?v=48';
-import { HudManager, formatTime } from './hud.js?v=48';
-import { PS5Host } from './ps5Network.js?v=48';
-import { renderQrToSvg } from './qrCode.js?v=48';
-import { PS5ControllerUI } from './ps5Controller.js?v=48';
-import { renderCarPreviewSvg } from './carPreviewSvg.js?v=48';
+} from './config.js?v=53';
+import { ProgressionManager, ACHIEVEMENTS } from './progression.js?v=53';
+import { GameModeController } from './gameModes.js?v=53';
+import { loadAllTextures } from './textures.js?v=53';
+import { createAtmosphericSky } from './shaders/sky.js?v=53';
+import { WaterRippleSystem } from './shaders/water.js?v=53';
+import { VolumetricSmokeSystem } from './shaders/volumetricSmoke.js?v=53';
+import { CrashFXSystem } from './shaders/crashFX.js?v=53';
+import { WeatherSystem } from './shaders/weather.js?v=53';
+import { SplitScreenPostProcess } from './shaders/postProcess.js?v=53';
+import { buildTrack } from './track.js?v=53';
+import { buildWorldExtras } from './worldExtras.js?v=53';
+import { buildCarModel } from './car.js?v=53';
+import { ShowroomStage } from './showroom.js?v=53';
+import { loadVehicleGLB } from './modelLoader.js?v=53';
+import { CarPhysics } from './physics.js?v=53';
+import { AIDriver, TrafficSystem } from './ai.js?v=53';
+import { RaceCamera } from './camera.js?v=53';
+import { InputManager, formatKeyCode } from './input.js?v=53';
+import { AudioEngine } from './audio.js?v=53';
+import { HudManager, formatTime } from './hud.js?v=53';
+import { PS5Host } from './ps5Network.js?v=53';
+import { renderQrToSvg } from './qrCode.js?v=53';
+import { PS5ControllerUI } from './ps5Controller.js?v=53';
+import { renderCarPreviewSvg } from './carPreviewSvg.js?v=53';
 
 // --- DOM References ---
 const canvas = document.getElementById('game-canvas');
@@ -1660,7 +1660,12 @@ function showWinnerScreen(winIdx) {
 
   const p0Summary = modeController.buildSummary(carPhysics[0], sorted[0] === carPhysics[0]);
   p0Summary.creditsEarned = (p0Summary.creditsEarned || 0) + sessionStyleCredits;
-  const newlyUnlocked = finalizeSession(p0Summary) || [];
+  let newlyUnlocked = [];
+  try {
+    newlyUnlocked = finalizeSession(p0Summary) || [];
+  } catch (err) {
+    console.warn('[Winner] finalizeSession failed:', err);
+  }
 
   // Header metadata
   const trPill = document.getElementById('winner-track-pill');
@@ -1713,13 +1718,18 @@ function showWinnerScreen(winIdx) {
     podiumEl.innerHTML = order.map((rankIdx) => {
       const c = sorted[rankIdx];
       const paint = getCarPaintHex(c);
-      const carSvg = renderCarPreviewSvg({
-        carId: c.spec.id,
-        paintHex: paint,
-        underglowHex: rankIdx === 0 ? winAccent : null,
-        lightsOn: rankIdx === 0,
-        flaming: false,
-      });
+      let carSvg = '';
+      try {
+        carSvg = renderCarPreviewSvg({
+          carId: c.spec.id,
+          paintHex: paint,
+          underglowHex: rankIdx === 0 ? winAccent : null,
+          lightsOn: rankIdx === 0,
+          flaming: false,
+        });
+      } catch (err) {
+        console.warn('[Winner] podium SVG failed:', err);
+      }
       let gapText = 'WINNER';
       if (rankIdx > 0) {
         if (c.finished && leadTime !== null) gapText = `+${(c.finishTime - leadTime).toFixed(2)}s`;
@@ -1882,6 +1892,13 @@ input.onResetTrack = () => {
   }
 };
 
+document.getElementById('btn-hud-back')?.addEventListener('click', () => {
+  if (gameState === 'finished') {
+    goToMenu();
+  } else {
+    togglePause();
+  }
+});
 document.getElementById('btn-hud-cam')?.addEventListener('click', () => input.onCameraCycle());
 document.getElementById('btn-hud-reset')?.addEventListener('click', () => input.onResetTrack());
 document.getElementById('btn-shift-up')?.addEventListener('pointerdown', (e) => { e.preventDefault(); input.onShiftUp(); });
@@ -2829,10 +2846,11 @@ function animate(now) {
     audio.tickMusic(simDt, true);
 
     if (slowMoTimer > 0) {
-      slowMoTimer -= dt;
+      slowMoTimer -= Math.max(dt, 0.016);
       if (slowMoTimer <= 0) {
         const wIdx = slowMoWinnerIdx >= 0 ? slowMoWinnerIdx : 0;
         slowMoWinnerIdx = -1;
+        slowMoTimer = 0;
         showWinnerScreen(wIdx);
       }
     } else if (!isSoloChallenge) {

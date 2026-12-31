@@ -2738,12 +2738,207 @@ body.touch-active .status-chips {
   .btn-launch svg { width: 16px; height: 16px; }
 }
 
-@media (max-width: 560px) {
-  .sr-mood-btns { display: none; }
-  .car-card { min-width: 124px; }
-  .btn-launch { min-width: 118px; padding: 11px 14px; font-size: 14px; }
+/* =====================================================================
+   AAA MOBILE PORTRAIT & COMPACT SHOWROOM REDESIGN (v50)
+   Fixes header clipping, carousel/Start overlap, desktop hint copy & car framing!
+   ===================================================================== */
+@media (max-width: 760px) {
+  .showroom-overlay {
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+    gap: 0;
+  }
+
+  /* Clean 2-Row Mobile App Header (zero right-edge clipping!) */
+  .sr-topbar {
+    display: grid !important;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 7px 10px;
+    padding: 0;
+  }
+  .sr-brand {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 7px;
+    min-width: 0;
+  }
+  .sr-emblem { width: 26px; height: 26px; flex-shrink: 0; }
+  .sr-title {
+    font-size: 14.5px !important;
+    line-height: 1;
+    white-space: nowrap !important;
+    letter-spacing: 0.04em;
+  }
+  .sr-kicker { display: none !important; }
+
+  .sr-tools {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .sr-mood-btns,
+  #btn-lights-toggle,
+  #btn-controls,
+  #btn-fullscreen { display: none !important; }
+  .sr-tool-btn {
+    height: 28px;
+    padding: 0 7px;
+    flex-shrink: 0;
+    border-radius: 7px;
+    background: rgba(14, 18, 26, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .sr-tool-btn svg { width: 13.5px; height: 13.5px; }
+  .sr-tool-btn span { display: none !important; }
+  #btn-profile.sr-credits-pill { padding: 0 7px; }
+  #btn-profile.sr-credits-pill span {
+    display: inline !important;
+    font-size: 9.5px !important;
+    white-space: nowrap;
+  }
+
+  .mode-switch {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+    padding: 2px;
+    border-radius: 10px;
+    background: rgba(10, 14, 22, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .mode-switch button {
+    padding: 6px 0 !important;
+    font-size: 11px !important;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    border-radius: 8px;
+  }
+
+  /* Balanced 50/50 Drawer Pills */
+  .mobile-drawer-bar {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 7px;
+  }
+  .drawer-pill {
+    justify-content: center;
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    background: rgba(12, 16, 24, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  /* Clean Bottom Dock: Camera Strip -> Full-Width Swipe Carousel -> Stacked CTA Row (ZERO OVERLAP!) */
+  .sr-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+  .sr-cam-strip {
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(10, 14, 22, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sr-cam-strip::-webkit-scrollbar { display: none; }
+  .sr-cam-strip button {
+    padding: 4px 9px !important;
+    font-size: 9px !important;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .sr-orbit-hint {
+    display: none !important;
+  }
+
+  .sr-bottom-row {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    width: 100%;
+  }
+  .sr-gallery-wrap {
+    width: 100%;
+    flex: none !important;
+  }
+  .sr-carousel {
+    width: 100%;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 8px;
+    padding: 2px 2px 4px;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .sr-carousel::-webkit-scrollbar { display: none; }
+  .sr-carousel .car-card {
+    flex: 0 0 138px !important;
+    min-width: 138px !important;
+    padding: 7px 10px 7px 11px !important;
+    border-radius: 12px;
+    scroll-snap-align: start;
+  }
+  .car-card-thumb { height: 34px !important; margin: 1px 0 3px !important; }
+  .car-card-title { font-size: 14px !important; }
+
+  .sr-launch {
+    width: 100%;
+    align-items: stretch !important;
+  }
+  .setup-summary { display: none !important; }
+  .btn-launch {
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: center;
+    padding: 13px 18px !important;
+    font-size: 16px !important;
+    letter-spacing: 0.12em;
+    border-radius: 12px;
+    box-shadow: 0 10px 26px rgba(232, 184, 90, 0.34);
+  }
+  .sr-ps5-bar {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+  .btn-ps5-mode {
+    width: 100% !important;
+    max-width: none !important;
+    justify-content: center;
+    padding: 9px 14px !important;
+    border-radius: 11px;
+    background: linear-gradient(135deg, rgba(14, 28, 48, 0.88), rgba(9, 18, 34, 0.92));
+    border: 1px solid rgba(56, 189, 248, 0.38);
+  }
+  .ps5-btn-title { font-size: 12px !important; letter-spacing: 0.14em; }
+  .ps5-btn-badge { display: none !important; }
   .modal-card { padding: 18px 18px 16px; max-height: 92dvh; overflow-y: auto; }
   .rebind-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 440px) {
+  #btn-open-compare { display: none !important; }
 }
 
 /* =====================================================================
@@ -4627,11 +4822,81 @@ body.ps5-standalone {
   grid-template-rows: 1fr;
 }
 .ps5-pad-view.lobby-mode .ps5-touchpad {
-  max-width: 540px;
+  max-width: 780px;
   width: 100%;
+  min-height: 0;
+  max-height: 100%;
   margin: 0 auto;
-  justify-content: center;
-  padding: 12px 14px;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+.ps5-lobby-left,
+.ps5-lobby-right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.ps5-pad-view.lobby-mode #ps5-tp-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin: auto 0;
+}
+/* Compact 2-Column Landscape Fullscreen Lobby Layout: READY button ALWAYS visible without scrolling! */
+@media (max-height: 540px) and (orientation: landscape) {
+  .ps5-pad-view.lobby-mode .ps5-pad-topbar {
+    padding: 4px 10px;
+    gap: 6px;
+  }
+  .ps5-pad-view.lobby-mode .ps5-touchpad {
+    max-width: 960px;
+    padding: 6px 12px 8px;
+  }
+  .ps5-pad-view.lobby-mode #ps5-tp-menu {
+    display: grid;
+    grid-template-columns: 0.92fr 1.08fr;
+    align-items: center;
+    gap: 12px;
+    height: 100%;
+  }
+  .ps5-pad-view.lobby-mode .ps5-lobby-left {
+    gap: 4px;
+    justify-content: center;
+    height: 100%;
+  }
+  .ps5-pad-view.lobby-mode .ps5-car-stage {
+    height: clamp(92px, 42vh, 170px);
+  }
+  .ps5-pad-view.lobby-mode .ps5-car-title { font-size: 16px; }
+  .ps5-pad-view.lobby-mode .ps5-car-meta { font-size: 8.5px; }
+  .ps5-pad-view.lobby-mode .ps5-lobby-right {
+    gap: 5px;
+    justify-content: center;
+  }
+  .ps5-pad-view.lobby-mode .ps5-tp-row,
+  .ps5-pad-view.lobby-mode .ps5-tp-dual { min-height: 30px; }
+  .ps5-pad-view.lobby-mode .ps5-tp-arrow { padding: 3px 10px; font-size: 15px; }
+  .ps5-pad-view.lobby-mode .ps5-so-btn { padding: 6px 4px; font-size: 10px; }
+  .ps5-pad-view.lobby-mode .ps5-tp-chip { padding: 5px 8px; font-size: 10px; }
+  .ps5-pad-view.lobby-mode .ps5-ready-main-btn {
+    padding: 9px 14px;
+    font-size: 15px;
+    letter-spacing: 0.12em;
+  }
+  .ps5-pad-view.lobby-mode .ps5-ready-status { font-size: 9px; }
+}
+/* Keep READY button pinned & unmistakable on small portrait screens too */
+@media (orientation: portrait) {
+  .ps5-pad-view.lobby-mode .ps5-ready-main-btn {
+    position: sticky;
+    bottom: 4px;
+    z-index: 6;
+  }
 }
 
 .ps5-car-stage {
@@ -4785,6 +5050,17 @@ body.ps5-standalone {
   color: #052e16;
   box-shadow: 0 10px 30px rgba(34, 197, 94, 0.5);
 }
+.hud-mini-btn.back {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+  font-weight: 800;
+}
+.hud-mini-btn.back:hover {
+  background: rgba(239, 68, 68, 0.42);
+  border-color: #f87171;
+  color: #fff;
+}
 .ps5-ready-status {
   text-align: center;
   font-family: var(--font-mono);
@@ -4821,4 +5097,145 @@ body.ps5-standalone {
   cursor: not-allowed !important;
   filter: grayscale(0.45);
   box-shadow: none !important;
+}
+
+/* =====================================================================
+   PWA "INSTALL AS WEB APP" POPUP BANNER (v52)
+   ===================================================================== */
+.pwa-popup {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  z-index: 220;
+  width: min(376px, calc(100vw - 24px));
+  padding: 14px 15px 13px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(16, 21, 31, 0.96) 0%, rgba(9, 12, 18, 0.98) 100%);
+  border: 1px solid rgba(232, 184, 90, 0.45);
+  box-shadow:
+    0 20px 56px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+    0 0 28px rgba(232, 184, 90, 0.14);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transform: translate(-50%, -14px) scale(0.96);
+  opacity: 0;
+  transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.24s ease;
+}
+.pwa-popup.open {
+  transform: translate(-50%, 0) scale(1);
+  opacity: 1;
+}
+.pwa-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(226, 232, 240, 0.8);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.pwa-close:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.pwa-popup-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 18px;
+}
+.pwa-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+.pwa-meta { min-width: 0; }
+.pwa-kicker {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--gold-bright);
+}
+.pwa-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: #f8fafc;
+  line-height: 1.08;
+}
+.pwa-sub {
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  color: rgba(203, 213, 225, 0.78);
+  margin-top: 2px;
+}
+.pwa-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: #e0f2fe;
+}
+.pwa-actions {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pwa-btn-install {
+  cursor: pointer;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #0b0e13;
+  background: linear-gradient(135deg, #f8d87a 0%, #e5aa3e 100%);
+  box-shadow: 0 6px 20px rgba(232, 184, 90, 0.35);
+}
+.pwa-btn-install:active { transform: scale(0.97); }
+.pwa-btn-later {
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: rgba(226, 232, 240, 0.82);
+  background: rgba(255, 255, 255, 0.06);
+}
+.pwa-settings-btn {
+  border-color: rgba(232, 184, 90, 0.45) !important;
+  color: var(--gold-bright) !important;
+}
+@media (max-width: 760px) {
+  .pwa-popup {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: auto;
+    transform: translateY(20px) scale(0.96);
+  }
+  .pwa-popup.open {
+    transform: translateY(0) scale(1);
+  }
 }
