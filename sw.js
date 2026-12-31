@@ -1,6 +1,6 @@
 // Lightweight Network-First Service Worker for Turbo Rivals PWA installability.
 // Always prefers fresh network files so updates land immediately, with graceful cache fallback.
-const CACHE_NAME = 'turbo-rivals-shell-v52';
+const CACHE_NAME = 'turbo-rivals-shell-v54';
 const SHELL_URLS = [
   './',
   './index.html',

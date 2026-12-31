@@ -1,4 +1,4 @@
-import { RACE_CONFIG } from './config.js?v=53';
+import { RACE_CONFIG } from './config.js?v=54';
 
 export function formatTime(sec) {
   if (!Number.isFinite(sec) || sec < 0) return '--:--.--';
@@ -27,6 +27,9 @@ export class HudManager {
     this.modeBannerEl = document.getElementById('mode-banner');
     this.modeMainEl = document.getElementById('mode-banner-main');
     this.modeSubEl = document.getElementById('mode-banner-sub');
+    this.dnfBannerEl = document.getElementById('dnf-countdown-banner');
+    this.dnfKickerEl = document.getElementById('dnf-cd-kicker');
+    this.dnfTimeEl = document.getElementById('dnf-cd-time');
     this.toastEl = document.getElementById('ach-toast');
     this.toastTitleEl = document.getElementById('ach-toast-title');
     this.toastSubEl = document.getElementById('ach-toast-sub');
@@ -50,6 +53,23 @@ export class HudManager {
     this.modeBannerEl.classList.remove('hidden');
     if (this.modeMainEl) this.modeMainEl.textContent = main;
     if (this.modeSubEl) this.modeSubEl.textContent = sub;
+  }
+
+  setDnfCountdown(secondsLeft, leaderName = '') {
+    if (!this.dnfBannerEl) return;
+    if (secondsLeft === null || secondsLeft === undefined || !Number.isFinite(secondsLeft)) {
+      this.dnfBannerEl.classList.add('hidden');
+      this.dnfBannerEl.classList.remove('urgent');
+      return;
+    }
+    this.dnfBannerEl.classList.remove('hidden');
+    this.dnfBannerEl.classList.toggle('urgent', secondsLeft <= 5.05);
+    if (this.dnfKickerEl) {
+      this.dnfKickerEl.textContent = `${(leaderName || 'LEADER').toUpperCase()} FINISHED · FINISH OR DNF`;
+    }
+    if (this.dnfTimeEl) {
+      this.dnfTimeEl.textContent = `${Math.max(0, Math.ceil(secondsLeft))}s`;
+    }
   }
 
   showToast(title, sub = '') {
@@ -169,9 +189,11 @@ export class HudManager {
 
   update(cars, raceTime, fps, qualityLabel, totalLaps = RACE_CONFIG.totalLaps, humanCount = 2) {
     const ranked = [...cars].sort((a, b) => {
-      if (a.finished && b.finished) return a.finishTime - b.finishTime;
-      if (a.finished) return -1;
-      if (b.finished) return 1;
+      const aFin = a.finished && !a.dnf;
+      const bFin = b.finished && !b.dnf;
+      if (aFin && bFin) return a.finishTime - b.finishTime;
+      if (aFin) return -1;
+      if (bFin) return 1;
       return b.totalProgress - a.totalProgress;
     });
     ranked.forEach((c, idx) => { c.place = idx + 1; });
@@ -211,7 +233,7 @@ export class HudManager {
       }
       const lapStr = `${Math.min(car.lap, totalLaps)}/${totalLaps}`;
       if (c.lap !== lapStr) { c.lap = lapStr; h.lap.textContent = lapStr; }
-      const tStr = formatTime(car.finished ? car.finishTime : raceTime);
+      const tStr = car.dnf ? 'DNF' : formatTime(car.finished ? car.finishTime : raceTime);
       if (c.timer !== tStr) { c.timer = tStr; h.timer.textContent = tStr; }
       const bStr = Number.isFinite(car.bestLapTime) ? formatTime(car.bestLapTime) : '--:--.--';
       if (c.best !== bStr) { c.best = bStr; h.best.textContent = bStr; }
@@ -309,8 +331,21 @@ export class HudManager {
       }
       const ww = !!car.wrongWay;
       if (c.ww !== ww) { c.ww = ww; h.wrong.classList.toggle('active', ww); }
-      const fin = !!car.finished;
-      if (c.fin !== fin) { c.fin = fin; h.finish.classList.toggle('active', fin); }
+      const finState = car.dnf ? 'dnf' : (car.finished ? `fin:${posStr}` : '');
+      if (c.finState !== finState) {
+        c.finState = finState;
+        if (car.dnf) {
+          h.finish.textContent = 'DNF';
+          h.finish.classList.add('active', 'dnf');
+        } else if (car.finished) {
+          h.finish.textContent = `FINISHED · ${posStr}`;
+          h.finish.classList.add('active');
+          h.finish.classList.remove('dnf');
+        } else {
+          h.finish.textContent = 'FINISHED';
+          h.finish.classList.remove('active', 'dnf');
+        }
+      }
     }
 
     if (this.fpsEl) {

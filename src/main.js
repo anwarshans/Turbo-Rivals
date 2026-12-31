@@ -5,31 +5,31 @@ import {
   NPC_DIFFICULTIES, NPC_STYLES, NPC_NAMES,
   RIM_COLORS, CALIPER_COLORS, UNDERGLOW_COLORS, TUNING_UPGRADES,
   TIME_OF_DAY_PRESETS, GAME_MODES,
-} from './config.js?v=53';
-import { ProgressionManager, ACHIEVEMENTS } from './progression.js?v=53';
-import { GameModeController } from './gameModes.js?v=53';
-import { loadAllTextures } from './textures.js?v=53';
-import { createAtmosphericSky } from './shaders/sky.js?v=53';
-import { WaterRippleSystem } from './shaders/water.js?v=53';
-import { VolumetricSmokeSystem } from './shaders/volumetricSmoke.js?v=53';
-import { CrashFXSystem } from './shaders/crashFX.js?v=53';
-import { WeatherSystem } from './shaders/weather.js?v=53';
-import { SplitScreenPostProcess } from './shaders/postProcess.js?v=53';
-import { buildTrack } from './track.js?v=53';
-import { buildWorldExtras } from './worldExtras.js?v=53';
-import { buildCarModel } from './car.js?v=53';
-import { ShowroomStage } from './showroom.js?v=53';
-import { loadVehicleGLB } from './modelLoader.js?v=53';
-import { CarPhysics } from './physics.js?v=53';
-import { AIDriver, TrafficSystem } from './ai.js?v=53';
-import { RaceCamera } from './camera.js?v=53';
-import { InputManager, formatKeyCode } from './input.js?v=53';
-import { AudioEngine } from './audio.js?v=53';
-import { HudManager, formatTime } from './hud.js?v=53';
-import { PS5Host } from './ps5Network.js?v=53';
-import { renderQrToSvg } from './qrCode.js?v=53';
-import { PS5ControllerUI } from './ps5Controller.js?v=53';
-import { renderCarPreviewSvg } from './carPreviewSvg.js?v=53';
+} from './config.js?v=54';
+import { ProgressionManager, ACHIEVEMENTS } from './progression.js?v=54';
+import { GameModeController } from './gameModes.js?v=54';
+import { loadAllTextures } from './textures.js?v=54';
+import { createAtmosphericSky } from './shaders/sky.js?v=54';
+import { WaterRippleSystem } from './shaders/water.js?v=54';
+import { VolumetricSmokeSystem } from './shaders/volumetricSmoke.js?v=54';
+import { CrashFXSystem } from './shaders/crashFX.js?v=54';
+import { WeatherSystem } from './shaders/weather.js?v=54';
+import { SplitScreenPostProcess } from './shaders/postProcess.js?v=54';
+import { buildTrack } from './track.js?v=54';
+import { buildWorldExtras } from './worldExtras.js?v=54';
+import { buildCarModel } from './car.js?v=54';
+import { ShowroomStage } from './showroom.js?v=54';
+import { loadVehicleGLB } from './modelLoader.js?v=54';
+import { CarPhysics } from './physics.js?v=54';
+import { AIDriver, TrafficSystem } from './ai.js?v=54';
+import { RaceCamera } from './camera.js?v=54';
+import { InputManager, formatKeyCode } from './input.js?v=54';
+import { AudioEngine } from './audio.js?v=54';
+import { HudManager, formatTime } from './hud.js?v=54';
+import { PS5Host } from './ps5Network.js?v=54';
+import { renderQrToSvg } from './qrCode.js?v=54';
+import { PS5ControllerUI } from './ps5Controller.js?v=54';
+import { renderCarPreviewSvg } from './carPreviewSvg.js?v=54';
 
 // --- DOM References ---
 const canvas = document.getElementById('game-canvas');
@@ -154,6 +154,16 @@ let fpsFrames = 0;
 let displayFps = 60;
 let winnerIndex = 0;
 let finishGraceTimer = 0;
+let dnfCountdownActive = false;
+let dnfTimeRemaining = 0;
+let dnfLastBeepSec = -1;
+let firstFinisherName = '';
+let lastRaceResults = [];
+let postRacePodiumCars = [];
+let postRacePodiumMap = [-1, -1, -1, -1];
+let postRaceRevTimers = [0, 0, 0, 0];
+let postRaceStageOnly = false;
+let ps5FinishRetryTimers = [];
 let slowMoTimer = 0;
 let slowMoWinnerIdx = -1;
 let sessionStyleCredits = 0;
@@ -1265,7 +1275,22 @@ function applyLaps(n) {
 }
 
 // --- Game Flow Transitions ---
+function compareRacers(a, b) {
+  const aFin = a.finished && !a.dnf;
+  const bFin = b.finished && !b.dnf;
+  if (aFin && bFin) return a.finishTime - b.finishTime;
+  if (aFin) return -1;
+  if (bFin) return 1;
+  return b.totalProgress - a.totalProgress;
+}
+
+function clearPs5FinishRetries() {
+  for (const t of ps5FinishRetryTimers) clearTimeout(t);
+  ps5FinishRetryTimers = [];
+}
+
 function resetRaceState() {
+  clearPs5FinishRetries();
   carPhysics.forEach((p) => p.reset());
   rebuildCars();
   track.clearSkidMarks();
@@ -1280,6 +1305,15 @@ function resetRaceState() {
   countdownTimer = 3.6;
   lastCountdownStep = -1;
   finishGraceTimer = 0;
+  dnfCountdownActive = false;
+  dnfTimeRemaining = 0;
+  dnfLastBeepSec = -1;
+  firstFinisherName = '';
+  lastRaceResults = [];
+  postRacePodiumCars = [];
+  postRacePodiumMap = [-1, -1, -1, -1];
+  postRaceRevTimers = [0, 0, 0, 0];
+  postRaceStageOnly = false;
   slowMoTimer = 0;
   slowMoWinnerIdx = -1;
   sessionStyleCredits = 0;
@@ -1289,6 +1323,7 @@ function resetRaceState() {
   slipstreamBonusCooldown = 0;
   track.setStartLights(0, false);
   hud.setCountdown('');
+  hud.setDnfCountdown(null);
 }
 
 function applyPlayerCount(count) {
@@ -1530,19 +1565,34 @@ function clearWinnerCountdown() {
 
 function goToMenu() {
   clearWinnerCountdown();
+  clearPs5FinishRetries();
   stopWinnerFX();
   gameState = 'menu';
-  for (let i = 0; i < 4; i++) ps5SlotReady[i] = false;
+  for (let i = 0; i < 4; i++) {
+    ps5SlotReady[i] = false;
+    ps5SlotRevTimer[i] = 0;
+  }
+  dnfCountdownActive = false;
+  dnfTimeRemaining = 0;
+  dnfLastBeepSec = -1;
+  firstFinisherName = '';
+  lastRaceResults = [];
+  postRacePodiumCars = [];
+  postRacePodiumMap = [-1, -1, -1, -1];
+  postRaceRevTimers = [0, 0, 0, 0];
+  postRaceStageOnly = false;
   input.clearTouch();
   resetRaceState();
   startScreen.classList.remove('hidden');
   pauseScreen.classList.add('hidden');
   winnerScreen.classList.add('hidden');
+  winnerScreen.classList.remove('stage-only');
   hudLayer.classList.add('hidden');
   splitDivider.classList.add('hidden');
   splitDividerH?.classList.add('hidden');
   document.body.classList.remove('quad-active');
   hud.setCountdown('');
+  hud.setDnfCountdown(null);
   hud.setModeBanner('');
   traffic.setActive(false);
   track.setCheckpointStation(0, false);
@@ -1652,26 +1702,150 @@ function startWinnerFX(accentHex = '#e8b85a') {
   winnerFxRaf = requestAnimationFrame(tick);
 }
 
+function syncWinnerAngleButtons(angleKey) {
+  document.querySelectorAll('[data-win-angle]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.winAngle === angleKey);
+  });
+}
+
+function setPostRaceStageOnly(stageOnly) {
+  postRaceStageOnly = !!stageOnly;
+  winnerScreen?.classList.toggle('stage-only', postRaceStageOnly);
+  const toggleBtn = document.getElementById('btn-winner-toggle-stage');
+  if (toggleBtn) {
+    toggleBtn.textContent = postRaceStageOnly ? '🏆 LEADERBOARD' : '🔥 SHOW-OFF STAGE';
+  }
+  if (gameState === 'finished') {
+    showroom.setPodiumLayout(postRaceStageOnly ? 'stage' : 'split');
+  }
+}
+
+function revPostRacePodiumSlot(pIdx) {
+  if (pIdx < 0 || pIdx >= postRacePodiumCars.length) return;
+  audio.unlock();
+  audio.playStartup();
+  setTimeout(() => audio.playBackfire(pIdx, 0.92), 200);
+  postRaceRevTimers[pIdx] = 1.15;
+  const car = postRacePodiumCars[pIdx];
+  if (car && car.isHuman && car.index < 4) ps5SlotRevTimer[car.index] = 1.15;
+  showroom.triggerRev(pIdx);
+  renderPostRaceStageCards();
+}
+
+function renderPostRaceStageCards() {
+  const box = document.getElementById('winner-stage-cards');
+  if (!box) return;
+  const ordinals = ['1ST', '2ND', '3RD', '4TH'];
+  const ringColors = ['#ffd978', '#cbd5e1', '#e2a77b', '#64748b'];
+  const count = Math.min(4, postRacePodiumCars.length);
+  const html = [];
+  for (let i = 0; i < count; i++) {
+    const c = postRacePodiumCars[i];
+    const isHuman = !!c.isHuman && c.index < 4;
+    const isRev = postRaceRevTimers[i] > 0;
+    const lightsOn = isHuman ? !!ps5SlotLights[c.index] : (i === 0);
+    const hasNeon = isHuman ? !!getSlotCustomization(c.index).underglowHex : (i === 0);
+    const rankLbl = c.dnf ? 'DNF' : (ordinals[i] || `${i + 1}TH`);
+    const badgeCls = c.dnf ? 'dnf' : (i === 0 ? 'gold' : 'ok');
+    const timeLbl = c.dnf ? 'DNF' : (c.finished ? formatTime(c.finishTime) : 'FINISH');
+    const borderCol = c.dnf ? '#ef4444' : (ringColors[i] || '#64748b');
+    html.push(
+      `<button type="button" class="so-card win-stage-card p${Math.min(4, i + 1)}${isRev ? ' revving' : ''}${c.dnf ? ' dnf' : ''}" data-win-rev-slot="${i}" style="border-left-color:${borderCol}">` +
+      `<div class="so-card-head"><span class="so-card-name">${rankLbl} · ${escapeHtml(c.spec.driverLabel)}${c.isHuman ? '' : ' · AI'}</span>` +
+      `<span class="so-badge ${badgeCls}">${timeLbl}</span></div>` +
+      `<div class="so-card-car">${escapeHtml(c.spec.brand || '')} ${escapeHtml(c.spec.modelTitle || c.spec.shortName || '')}</div>` +
+      `<div class="so-card-badges">` +
+      `<span class="so-badge${lightsOn ? ' on' : ''}">${lightsOn ? '💡 LIGHTS' : 'LIGHTS OFF'}</span>` +
+      `<span class="so-badge${isRev ? ' fire' : ''}">${isRev ? '🔥 FLAME REV' : 'TAP TO REV'}</span>` +
+      `${hasNeon ? '<span class="so-badge on">⚡ NEON</span>' : ''}` +
+      `</div></button>`
+    );
+  }
+  box.innerHTML = html.join('');
+  box.querySelectorAll('[data-win-rev-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      revPostRacePodiumSlot(Number(btn.dataset.winRevSlot));
+    });
+  });
+}
+
+function syncPostRaceStage(forceFocus = false) {
+  const count = Math.max(1, Math.min(4, postRacePodiumCars.length));
+  const ordinals = ['1ST', '2ND', '3RD', '4TH'];
+  const defaultRingCols = ['#ffd978', '#cbd5e1', '#e2a77b', '#64748b'];
+  const specs = [];
+  const paints = [];
+  const customs = [];
+  const slotLights = [];
+  const slotBadges = [];
+  const slotRingColors = [];
+
+  for (let i = 0; i < count; i++) {
+    const c = postRacePodiumCars[i];
+    const isHuman = !!c.isHuman && c.index < 4;
+    if (isHuman) {
+      specs.push(CAR_SPECS[selectedCarIdx[c.index] % CAR_SPECS.length]);
+      paints.push(getSelectedPaint(c.index));
+      customs.push(getSlotCustomization(c.index));
+      slotLights.push(!!ps5SlotLights[c.index]);
+    } else {
+      specs.push(c.spec);
+      paints.push({
+        name: 'Factory',
+        paintColor: c.spec.paintColor ?? 0xe8b85a,
+        flakeColor: c.spec.flakeColor ?? 0xffffff,
+      });
+      customs.push(null);
+      slotLights.push(i === 0);
+    }
+    const rankLbl = c.dnf ? 'DNF' : (ordinals[i] || `${i + 1}TH`);
+    const tag = postRaceRevTimers[i] > 0 ? '🔥 REV' : (i === 0 ? `🏆 ${rankLbl}` : rankLbl);
+    slotBadges.push({
+      name: c.spec.driverLabel || `P${i + 1}`,
+      tag,
+      accent: c.dnf ? '#ef4444' : defaultRingCols[i],
+    });
+    slotRingColors.push(c.dnf ? '#ef4444' : defaultRingCols[i]);
+  }
+
+  showroom.setPodiumLayout(postRaceStageOnly ? 'stage' : 'split');
+  showroom.syncCars({
+    mode: 'podium',
+    count,
+    specs,
+    paints,
+    customs,
+    slotLights,
+    slotBadges,
+    slotRingColors,
+    focus: forceFocus ? 'both' : null,
+  });
+  renderPostRaceStageCards();
+}
+
 function showWinnerScreen(winIdx) {
   winnerIndex = winIdx;
   gameState = 'finished';
+  dnfCountdownActive = false;
+  clearWinnerCountdown();
+  clearPs5FinishRetries();
   input.clearTouch();
   updateTouchVisibility();
   hud.setCountdown('');
+  hud.setDnfCountdown(null);
+  hud.setModeBanner('');
+  hudLayer.classList.add('hidden');
+  splitDivider.classList.add('hidden');
+  splitDividerH?.classList.add('hidden');
+  document.body.classList.remove('quad-active');
   audio.update(carPhysics, false);
 
-  const sorted = [...carPhysics].sort((a, b) => {
-    if (a.finished && b.finished) return a.finishTime - b.finishTime;
-    if (a.finished) return -1;
-    if (b.finished) return 1;
-    return b.totalProgress - a.totalProgress;
-  });
+  const sorted = [...carPhysics].sort(compareRacers);
 
   const wCar = sorted[0];
   const wSpec = wCar.spec;
   const winAccent = wSpec.hudAccent || '#e8b85a';
-  const winnerEl = document.getElementById('winner-screen');
-  if (winnerEl) winnerEl.style.setProperty('--win-accent', winAccent);
+  if (winnerScreen) winnerScreen.style.setProperty('--win-accent', winAccent);
 
   const p0Summary = modeController.buildSummary(carPhysics[0], sorted[0] === carPhysics[0]);
   p0Summary.creditsEarned = (p0Summary.creditsEarned || 0) + sessionStyleCredits;
@@ -1687,19 +1861,18 @@ function showWinnerScreen(winIdx) {
   if (trPill) trPill.textContent = (currentTrackPreset.label || 'CIRCUIT').toUpperCase();
   const mdPill = document.getElementById('winner-mode-pill');
   const modeLabel = (GAME_MODES[activeRaceMode]?.label || activeRaceMode || 'LAP RACE').toUpperCase();
-  if (mdPill) mdPill.textContent = activeRaceMode === 'race' ? `${modeLabel} · ${selectedLaps} LAPS` : modeLabel;
+  if (mdPill) mdPill.textContent = activeRaceMode === 'race' ? `${modeLabel} · ${totalLaps} LAPS` : modeLabel;
 
   const wTitle = document.getElementById('winner-title');
-  wTitle.textContent = activeRaceMode === 'race'
-    ? `${wSpec.driverLabel} WINS!`
-    : (modeController.finishReason || `${wSpec.driverLabel}`);
-  wTitle.style.color = winAccent;
-  document.getElementById('winner-car').textContent = `${wSpec.brand || ''} ${wSpec.modelTitle || wSpec.name} · ${wCar.finished ? formatTime(wCar.finishTime) : 'FINISH'}`.trim();
-
-  // Helper to fetch car's real paint color hex string
-  function getCarPaintHex(car) {
-    const raw = car.spec.paintColor ?? 0xe8b85a;
-    return typeof raw === 'number' ? `#${raw.toString(16).padStart(6, '0')}` : String(raw);
+  if (wTitle) {
+    wTitle.textContent = activeRaceMode === 'race'
+      ? `${wSpec.driverLabel} WINS!`
+      : (modeController.finishReason || `${wSpec.driverLabel}`);
+    wTitle.style.color = winAccent;
+  }
+  const wCarEl = document.getElementById('winner-car');
+  if (wCarEl) {
+    wCarEl.textContent = `${wSpec.brand || ''} ${wSpec.modelTitle || wSpec.name} · ${wCar.finished && !wCar.dnf ? formatTime(wCar.finishTime) : 'FINISH'}`.trim();
   }
 
   // Fastest lap calculation across the field
@@ -1721,56 +1894,47 @@ function showWinnerScreen(winIdx) {
     }
   }
 
-  // Elevated Podium (2nd · 1st · 3rd) with real car SVG silhouettes!
-  const podiumEl = document.getElementById('winner-podium');
-  if (podiumEl) {
-    const ordinals = ['1ST', '2ND', '3RD'];
-    const order = sorted.length >= 3 ? [1, 0, 2] : (sorted.length === 2 ? [1, 0] : [0]);
-    podiumEl.classList.toggle('solo', sorted.length === 1);
-    podiumEl.style.gridTemplateColumns = sorted.length === 2 ? '1fr 1.18fr' : '';
-    const leadTime = wCar.finished ? wCar.finishTime : null;
-
-    podiumEl.innerHTML = order.map((rankIdx) => {
-      const c = sorted[rankIdx];
-      const paint = getCarPaintHex(c);
-      let carSvg = '';
-      try {
-        carSvg = renderCarPreviewSvg({
-          carId: c.spec.id,
-          paintHex: paint,
-          underglowHex: rankIdx === 0 ? winAccent : null,
-          lightsOn: rankIdx === 0,
-          flaming: false,
-        });
-      } catch (err) {
-        console.warn('[Winner] podium SVG failed:', err);
-      }
-      let gapText = 'WINNER';
-      if (rankIdx > 0) {
-        if (c.finished && leadTime !== null) gapText = `+${(c.finishTime - leadTime).toFixed(2)}s`;
-        else gapText = c.finished ? formatTime(c.finishTime) : 'RUNNING';
-      } else if (c.finished) {
-        gapText = formatTime(c.finishTime);
-      }
-      return `
-        <div class="podium-slot p${rankIdx + 1}">
-          <div class="podium-car-wrap">${carSvg}</div>
-          <div class="podium-block">
-            <div class="podium-rank">${ordinals[rankIdx]}</div>
-            <div class="podium-driver">${escapeHtml(c.spec.driverLabel)}</div>
-            <div class="podium-car-name">${escapeHtml(c.spec.shortName || c.spec.modelTitle || c.spec.id)}${c.isHuman ? '' : ' · AI'}</div>
-            <div class="podium-gap">${gapText}</div>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
+  // Build shared raceResults payload + human slot -> podium index map
+  const ordinals = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH'];
+  const leadTime = (wCar.finished && !wCar.dnf) ? wCar.finishTime : null;
+  postRacePodiumMap = [-1, -1, -1, -1];
+  postRacePodiumCars = sorted.slice(0, 4);
+  postRaceRevTimers = [0, 0, 0, 0];
+  lastRaceResults = sorted.map((c, idx) => {
+    if (c.isHuman && c.index < 4 && idx < 4) {
+      postRacePodiumMap[c.index] = idx;
+    }
+    const finOk = !!(c.finished && !c.dnf);
+    const lapProg = `LAP ${Math.min(c.lap || 1, totalLaps)}/${totalLaps}`;
+    let gapStr = '';
+    if (c.dnf) gapStr = lapProg;
+    else if (idx === 0) gapStr = 'WINNER';
+    else if (finOk && leadTime !== null) gapStr = `+${(c.finishTime - leadTime).toFixed(2)}s`;
+    else gapStr = lapProg;
+    return {
+      slot: c.index,
+      isHuman: !!c.isHuman,
+      place: idx + 1,
+      rankLabel: c.dnf ? 'DNF' : (ordinals[idx] || `${idx + 1}TH`),
+      name: c.spec.driverLabel || `P${c.index + 1}`,
+      car: c.spec.shortName || c.spec.modelTitle || c.spec.name,
+      carId: c.spec.id,
+      timeStr: c.dnf ? 'DNF' : (finOk ? formatTime(c.finishTime) : 'RACING'),
+      gapStr,
+      bestLapStr: Number.isFinite(c.bestLapTime) ? formatTime(c.bestLapTime) : '--:--.--',
+      finished: finOk,
+      dnf: !!c.dnf,
+      fastestLap: idx === fastestCarIdx,
+      accent: c.spec.hudAccent || '#94a3b8',
+      lapProgress: lapProg,
+    };
+  });
 
   // Telemetry tiles for Player 1
   const telEl = document.getElementById('winner-telemetry');
   if (telEl && carPhysics[0]) {
     const p0 = carPhysics[0];
-    const isMph = progression.getSettings?.().units === 'mph';
+    const isMph = progression.settings.units === 'mph';
     const spdVal = Math.round((p0.topSpeedKmh || 0) * (isMph ? 0.621371 : 1));
     const spdUnit = isMph ? 'MPH' : 'KM/H';
     const distKm = ((p0.distanceMeters || 0) / 1000).toFixed(2);
@@ -1785,28 +1949,26 @@ function showWinnerScreen(winIdx) {
     `;
   }
 
-  // Official Classification Table with gaps & fastest lap tag
+  // Official Leaderboard Table with gaps, DNF badge & fastest lap tag
   const table = document.getElementById('results-table');
   if (table) {
     table.innerHTML = `<div class="res-row header"><span>POS</span><span>DRIVER</span><span style="text-align:right">TIME / GAP</span><span style="text-align:right">BEST LAP</span></div>`;
-    const ordinals = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH'];
-    const leadTime = wCar.finished ? wCar.finishTime : null;
-    sorted.forEach((c, idx) => {
+    lastRaceResults.forEach((r, idx) => {
       const row = document.createElement('div');
-      row.className = `res-row${idx === 0 ? ' first' : ''}`;
-      row.style.setProperty('--row-accent', c.spec.hudAccent || '#94a3b8');
+      row.className = `res-row${idx === 0 ? ' first' : ''}${r.dnf ? ' dnf' : ''}`;
+      row.style.setProperty('--row-accent', r.dnf ? '#ef4444' : r.accent);
       row.style.animationDelay = `${0.05 + idx * 0.055}s`;
-      const isFL = idx === fastestCarIdx;
-      let timeHtml = c.finished ? formatTime(c.finishTime) : 'RACING';
-      if (idx > 0 && c.finished && leadTime !== null) {
-        timeHtml = `${formatTime(c.finishTime)}<span class="r-gap">+${(c.finishTime - leadTime).toFixed(2)}s</span>`;
+      let timeHtml = r.dnf
+        ? `<span class="r-dnf-pill">DNF</span><span class="r-gap">${escapeHtml(r.lapProgress)}</span>`
+        : r.timeStr;
+      if (!r.dnf && idx > 0 && r.finished && leadTime !== null) {
+        timeHtml = `${r.timeStr}<span class="r-gap">${r.gapStr}</span>`;
       }
-      const bestStr = Number.isFinite(c.bestLapTime) ? formatTime(c.bestLapTime) : '--:--.--';
       row.innerHTML =
-        `<span class="r-pos">${ordinals[idx] || `${idx + 1}TH`}</span>` +
-        `<span class="r-name-wrap"><span class="r-name">${escapeHtml(c.spec.driverLabel)}${c.isHuman ? '' : ' · AI'}</span><span class="r-sub">${escapeHtml(c.spec.shortName || c.spec.modelTitle || c.spec.name)}</span></span>` +
+        `<span class="r-pos">${r.rankLabel}</span>` +
+        `<span class="r-name-wrap"><span class="r-name">${escapeHtml(r.name)}${r.isHuman ? '' : ' · AI'}</span><span class="r-sub">${escapeHtml(r.car)}</span></span>` +
         `<span class="r-time">${timeHtml}</span>` +
-        `<span class="r-best${isFL ? ' fastest' : ''}">${bestStr}${isFL ? '<span class="r-fl-tag">FL</span>' : ''}</span>`;
+        `<span class="r-best${r.fastestLap ? ' fastest' : ''}">${r.bestLapStr}${r.fastestLap ? '<span class="r-fl-tag">FL</span>' : ''}</span>`;
       table.appendChild(row);
     });
   }
@@ -1846,32 +2008,35 @@ function showWinnerScreen(winIdx) {
     rewBox.innerHTML = chips.join('');
   }
 
+  // Activate Live 3D Post-Race Podium Show-Off Stage (no forced 12s auto-kick!)
+  postRaceStageOnly = false;
+  winnerScreen?.classList.remove('stage-only');
+  setPostRaceStageOnly(false);
+  showroom.setActive(true);
+  if (showroom.mood === 'studio') showroom.setMood('night');
+  // Turn lights ON for the Champion by default
+  if (wCar.isHuman && wCar.index < 4) ps5SlotLights[wCar.index] = true;
+  syncPostRaceStage(true);
+  const angle = showroom.setShowoffAngle('front');
+  syncWinnerAngleButtons(angle);
+  // Celebratory exhaust flame rev for the Champion!
+  revPostRacePodiumSlot(0);
+
   winnerScreen.classList.remove('hidden');
   startWinnerFX(winAccent);
-
-  // Auto-return to menu after 12 seconds (clicking ← BACK returns immediately)
-  clearWinnerCountdown();
-  let remaining = 12;
-  const cdEl = document.getElementById('winner-countdown');
-  if (cdEl) cdEl.textContent = String(remaining);
-  winnerCountdownInterval = setInterval(() => {
-    if (gameState !== 'finished') {
-      clearWinnerCountdown();
-      return;
-    }
-    remaining -= 1;
-    if (cdEl) cdEl.textContent = String(Math.max(0, remaining));
-    if (remaining <= 0) {
-      clearWinnerCountdown();
-      goToMenu();
-    }
-  }, 1000);
 
   if (ps5Host && ps5Host.active) {
     for (let i = 0; i < 4; i++) {
       if (ps5Host.slots[i]) ps5Host.sendHaptic(i, 'finish');
     }
     broadcastPS5State();
+    // Guarantee phone controllers switch even if a relay packet drops right at finish
+    ps5FinishRetryTimers.push(setTimeout(() => {
+      if (gameState === 'finished') broadcastPS5State();
+    }, 350));
+    ps5FinishRetryTimers.push(setTimeout(() => {
+      if (gameState === 'finished') broadcastPS5State();
+    }, 1000));
   }
 }
 
@@ -2177,11 +2342,51 @@ document.getElementById('btn-winner-next-track')?.addEventListener('click', () =
   const keys = Object.keys(TRACK_PRESETS);
   const idx = keys.indexOf(currentTrackPreset.id);
   const nextKey = keys[(idx + 1) % keys.length];
-  currentTrackPreset = TRACK_PRESETS[nextKey];
-  applyEnvironment();
+  applyTrackAndWeather(nextKey, selectedWeatherMode);
   startRace();
 });
 document.getElementById('btn-winner-menu').addEventListener('click', goToMenu);
+
+// Post-Race 3D Podium Show-Off Stage controls
+document.querySelectorAll('[data-win-angle]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    audio.playUiClick();
+    const angle = showroom.setShowoffAngle(btn.dataset.winAngle);
+    syncWinnerAngleButtons(angle);
+  });
+});
+document.getElementById('btn-win-neon')?.addEventListener('click', () => {
+  audio.playUiClick();
+  showroom.setMood(showroom.mood === 'neon' ? 'night' : 'neon');
+});
+document.getElementById('btn-win-lights')?.addEventListener('click', () => {
+  audio.playUiClick();
+  const anyOff = postRacePodiumCars.some((c, i) => (c.isHuman && c.index < 4 ? !ps5SlotLights[c.index] : false)) || !ps5SlotLights.some(Boolean);
+  for (let i = 0; i < 4; i++) {
+    ps5SlotLights[i] = anyOff;
+    if (i < postRacePodiumCars.length) showroom.setSlotLights(i, anyOff);
+  }
+  renderPostRaceStageCards();
+  broadcastPS5State();
+});
+document.getElementById('btn-win-rev-all')?.addEventListener('click', () => {
+  audio.unlock();
+  audio.playStartup();
+  const cnt = Math.min(4, postRacePodiumCars.length);
+  for (let i = 0; i < cnt; i++) {
+    postRaceRevTimers[i] = 1.15;
+    const c = postRacePodiumCars[i];
+    if (c && c.isHuman && c.index < 4) ps5SlotRevTimer[c.index] = 1.15;
+    showroom.triggerRev(i);
+    setTimeout(() => audio.playBackfire(i, 0.85), 140 + i * 95);
+  }
+  renderPostRaceStageCards();
+});
+document.getElementById('btn-winner-toggle-stage')?.addEventListener('click', () => {
+  audio.playUiClick();
+  setPostRaceStageOnly(!postRaceStageOnly);
+  broadcastPS5State();
+});
 document.getElementById('fps-badge').addEventListener('click', togglePause);
 
 document.querySelectorAll('[data-q]').forEach((btn) => {
@@ -2726,8 +2931,8 @@ function animate(now) {
     fpsFrames = 0;
   }
 
-  // When inside the full-viewport Showroom menu OR PS5 Car-Meet Show-Off Stage, render straight to screen!
-  if (gameState === 'menu' || gameState === 'showoff') {
+  // When inside the full-viewport Showroom menu, PS5 Car-Meet Show-Off Stage, OR Post-Race 3D Podium, render straight to screen!
+  if (gameState === 'menu' || gameState === 'showoff' || gameState === 'finished') {
     if (gameState === 'showoff') {
       let dirty = false;
       for (let i = 0; i < 4; i++) {
@@ -2737,6 +2942,16 @@ function animate(now) {
         }
       }
       if (dirty) syncShowoffStage(false);
+    } else if (gameState === 'finished') {
+      let dirty = false;
+      for (let i = 0; i < 4; i++) {
+        if (ps5SlotRevTimer[i] > 0) ps5SlotRevTimer[i] = Math.max(0, ps5SlotRevTimer[i] - dt);
+        if (postRaceRevTimers[i] > 0) {
+          postRaceRevTimers[i] = Math.max(0, postRaceRevTimers[i] - dt);
+          if (postRaceRevTimers[i] === 0) dirty = true;
+        }
+      }
+      if (dirty) renderPostRaceStageCards();
     }
     showroom.render(dt);
     return;
@@ -2819,7 +3034,7 @@ function animate(now) {
         crashFX,
         audio: i < humanCount ? audio : null,
         weather: currentWeatherPreset,
-        canMove: !carPhysics[i].finished,
+        canMove: !carPhysics[i].finished && !carPhysics[i].dnf,
         totalLaps,
         infiniteLaps: isSoloChallenge,
       });
@@ -2887,21 +3102,70 @@ function animate(now) {
         showWinnerScreen(wIdx);
       }
     } else if (!isSoloChallenge) {
+      // Notify each human player the moment they cross the finish line
+      for (let i = 0; i < humanCount; i++) {
+        const hc = carPhysics[i];
+        if (hc && hc.finished && !hc.dnf && !hc._notifiedFinish) {
+          hc._notifiedFinish = true;
+          if (ps5Host && ps5Host.active && ps5Host.slots[i]) ps5Host.sendHaptic(i, 'finish');
+          hud.pushStyleEvent(`${hc.spec.driverLabel} FINISHED!`);
+        }
+      }
+
       const humans = carPhysics.slice(0, humanCount);
-      const anyHumanFin = humans.some((c) => c.finished);
-      const allHumansFin = humans.every((c) => c.finished);
+      const allHumansFin = humans.every((c) => c.finished || c.dnf);
+      const anyCarFin = carPhysics.some((c) => c.finished && !c.dnf);
+
       if (allHumansFin) {
-        const sortedAll = [...carPhysics].sort((a, b) => (a.finished ? a.finishTime : 9e9) - (b.finished ? b.finishTime : 9e9));
-        slowMoTimer = 1.5;
+        dnfCountdownActive = false;
+        hud.setDnfCountdown(null);
+        const sortedAll = [...carPhysics].sort(compareRacers);
+        slowMoTimer = 1.4;
         slowMoWinnerIdx = sortedAll[0].index;
         hud.pushStyleEvent('CHECKERED FLAG!');
-      } else if (anyHumanFin) {
-        finishGraceTimer += dt;
-        const graceLimit = humanCount >= 3 ? 8.0 : 4.5;
-        if (finishGraceTimer > graceLimit) {
-          const sortedAll = [...carPhysics].sort((a, b) => (a.finished ? a.finishTime : 9e9) - (b.finished ? b.finishTime : 9e9));
-          slowMoTimer = 1.5;
+      } else if (anyCarFin) {
+        if (!dnfCountdownActive) {
+          dnfCountdownActive = true;
+          dnfTimeRemaining = RACE_CONFIG.dnfTimeLimit || 15;
+          dnfLastBeepSec = -1;
+          const leader = [...carPhysics].sort(compareRacers)[0];
+          firstFinisherName = leader?.spec?.driverLabel || 'LEADER';
+          hud.showToast(`${firstFinisherName} FINISHED!`, `Finish within ${Math.ceil(dnfTimeRemaining)}s or DNF!`);
+          broadcastPS5State();
+        }
+        dnfTimeRemaining = Math.max(0, dnfTimeRemaining - dt);
+        hud.setDnfCountdown(dnfTimeRemaining, firstFinisherName);
+
+        const secCeil = Math.ceil(dnfTimeRemaining);
+        if (secCeil <= 5 && secCeil >= 1 && secCeil !== dnfLastBeepSec) {
+          dnfLastBeepSec = secCeil;
+          audio.playBeep(660, 0.09, 0.18);
+          if (ps5Host && ps5Host.active) {
+            for (let i = 0; i < humanCount; i++) {
+              if (ps5Host.slots[i] && carPhysics[i] && !carPhysics[i].finished) {
+                ps5Host.sendHaptic(i, 'beep');
+              }
+            }
+          }
+        }
+
+        if (dnfTimeRemaining <= 0) {
+          for (let i = 0; i < carPhysics.length; i++) {
+            const c = carPhysics[i];
+            if (!c.finished) {
+              c.dnf = true;
+              if (i < humanCount && ps5Host && ps5Host.active && ps5Host.slots[i]) {
+                ps5Host.sendHaptic(i, 'crash');
+              }
+            }
+          }
+          dnfCountdownActive = false;
+          hud.setDnfCountdown(null);
+          hud.update(carPhysics, raceTime, displayFps, currentQuality.label, totalLaps, humanCount);
+          const sortedAll = [...carPhysics].sort(compareRacers);
+          slowMoTimer = 1.2;
           slowMoWinnerIdx = sortedAll[0].index;
+          hud.pushStyleEvent('TIME UP — DNF!');
         }
       }
     }
@@ -3255,6 +3519,9 @@ function buildHostStatePayload() {
     },
     carName: cars[0],
     trackName: currentTrackPreset.label.toUpperCase(),
+    raceResults: gameState === 'finished' ? lastRaceResults : null,
+    postRaceStageOnly: gameState === 'finished' ? postRaceStageOnly : false,
+    dnfTimeLimit: RACE_CONFIG.dnfTimeLimit || 15,
   };
 }
 
@@ -3309,6 +3576,11 @@ function updatePS5TelemetryAndHaptics(dt) {
       drift: !!car.isDrifting,
       state: gameState,
       manual: car.transmission === 'manual',
+      fin: !!(car.finished && !car.dnf),
+      dnf: !!car.dnf,
+      finTime: (car.finished && !car.dnf) ? formatTime(car.finishTime) : null,
+      dnfLeft: dnfCountdownActive ? Math.ceil(dnfTimeRemaining) : null,
+      leaderName: firstFinisherName,
     });
   }
 }
@@ -3380,18 +3652,27 @@ function handlePS5Action(slot, action) {
     if (gameState === 'showoff') exitShowoffStage();
     else if (gameState === 'menu') enterShowoffStage();
   } else if (action === 'rev') {
-    audio.unlock();
-    audio.playStartup();
-    setTimeout(() => audio.playBackfire(sIdx, 0.95), 220);
-    ps5SlotRevTimer[sIdx] = 1.15;
-    showroom.triggerRev(gameState === 'showoff' ? sIdx : (gameMode === 'single' ? 0 : sIdx));
-    if (gameState === 'showoff') syncShowoffStage(false);
+    if (gameState === 'finished') {
+      const pIdx = postRacePodiumMap[sIdx];
+      if (pIdx >= 0) revPostRacePodiumSlot(pIdx);
+    } else {
+      audio.unlock();
+      audio.playStartup();
+      setTimeout(() => audio.playBackfire(sIdx, 0.95), 220);
+      ps5SlotRevTimer[sIdx] = 1.15;
+      showroom.triggerRev(gameState === 'showoff' ? sIdx : (gameMode === 'single' ? 0 : sIdx));
+      if (gameState === 'showoff') syncShowoffStage(false);
+    }
   } else if (action === 'lights') {
     ps5SlotLights[sIdx] = !ps5SlotLights[sIdx];
     audio.playUiClick();
     if (gameState === 'showoff') {
       showroom.setSlotLights(sIdx, ps5SlotLights[sIdx]);
       renderShowoffCards();
+    } else if (gameState === 'finished') {
+      const pIdx = postRacePodiumMap[sIdx];
+      if (pIdx >= 0) showroom.setSlotLights(pIdx, ps5SlotLights[sIdx]);
+      renderPostRaceStageCards();
     } else {
       showroom.setLightsOn(ps5SlotLights[sIdx]);
     }
@@ -3403,8 +3684,15 @@ function handlePS5Action(slot, action) {
     const next = keys[(keys.indexOf(cur) + 1) % keys.length];
     progression.setCustomization(spec.id, { underglowId: next });
     audio.playUiClick();
-    syncShowroom();
+    if (gameState === 'finished') syncPostRaceStage(false);
+    else syncShowroom();
     broadcastPS5State();
+  } else if (action === 'toggleBoard') {
+    if (gameState === 'finished') {
+      audio.playUiClick();
+      setPostRaceStageOnly(!postRaceStageOnly);
+      broadcastPS5State();
+    }
   } else if (action === 'paint') {
     const spec = CAR_SPECS[selectedCarIdx[sIdx] % CAR_SPECS.length];
     const opts = spec.paintOptions || [];
@@ -3438,12 +3726,13 @@ function handlePS5Action(slot, action) {
     ps5Modal?.classList.add('hidden');
     goToMenu();
   } else if (action === 'cam') {
-    if (gameState === 'showoff') {
+    if (gameState === 'showoff' || gameState === 'finished') {
       const order = ['front', 'rear', 'wide'];
       const labels = { front: 'FRONT LINEUP', rear: 'REAR EXHAUST FLAMES', wide: 'WIDE OVERVIEW' };
       const nextAngle = order[(order.indexOf(showroom.showoffAngle || 'front') + 1) % order.length];
       showroom.setShowoffAngle(nextAngle);
-      syncShowoffAngleButtons(nextAngle);
+      if (gameState === 'finished') syncWinnerAngleButtons(nextAngle);
+      else syncShowoffAngleButtons(nextAngle);
       audio.playUiClick();
       hud.showToast('SHOW-OFF CAMERA', labels[nextAngle]);
     } else {

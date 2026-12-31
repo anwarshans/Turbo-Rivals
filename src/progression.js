@@ -1,4 +1,4 @@
-import { DAILY_CHALLENGES } from './config.js?v=53';
+import { DAILY_CHALLENGES } from './config.js?v=54';
 
 const STORAGE_KEY = 'vale_profile_v2';
 

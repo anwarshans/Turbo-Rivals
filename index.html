@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=53" />
+  <link rel="stylesheet" href="./styles.css?v=54" />
   <script type="importmap">
     {
       "imports": {
@@ -297,6 +297,10 @@
       <span id="hud-distance" class="hud-dist-pill">0.00 KM</span>
     </div>
     <div id="style-feed" class="style-feed" aria-live="polite"></div>
+    <div id="dnf-countdown-banner" class="dnf-countdown-banner hidden" aria-live="polite">
+      <div class="dnf-cd-kicker" id="dnf-cd-kicker">WINNER FINISHED · FINISH OR DNF</div>
+      <div class="dnf-cd-time" id="dnf-cd-time">15s</div>
+    </div>
     <div id="mode-banner" class="mode-banner hidden">
       <div id="mode-banner-main" class="mb-main">0 PTS</div>
       <div id="mode-banner-sub" class="mb-sub">TIME 90s</div>
@@ -1069,6 +1073,7 @@
           </div>
 
           <div id="ps5-tp-race" class="ps5-tp-panel hidden">
+            <div id="ps5-tp-dnf-banner" class="ps5-tp-dnf-banner hidden"></div>
             <div id="ps5-tp-leds" class="ps5-tp-leds">
               <span></span><span></span><span></span><span></span><span></span>
             </div>
@@ -1099,9 +1104,27 @@
           </div>
 
           <div id="ps5-tp-finish" class="ps5-tp-panel hidden">
-            <div class="ps5-tp-kicker">RACE FINISHED</div>
-            <button id="ps5-tp-race-again" class="ps5-tp-start-btn" type="button">RACE AGAIN</button>
-            <button id="ps5-tp-finish-menu" class="ps5-tp-chip" type="button">SHOWROOM</button>
+            <div class="ps5-finish-left">
+              <div class="ps5-tp-kicker">RACE FINISHED · SHOW-OFF STAGE</div>
+              <div class="ps5-finish-hero">
+                <div id="ps5-fin-rank" class="ps5-fin-rank">1ST PLACE</div>
+                <div id="ps5-fin-sub" class="ps5-fin-sub">WINNER · --:--.--</div>
+              </div>
+              <div class="ps5-fin-actions">
+                <button id="ps5-fin-rev" class="ps5-so-btn rev" type="button">🔥 REV</button>
+                <button id="ps5-fin-lights" class="ps5-so-btn lights" type="button">💡 LIGHTS</button>
+                <button id="ps5-fin-neon" class="ps5-so-btn neon" type="button">⚡ NEON</button>
+                <button id="ps5-fin-cam" class="ps5-so-btn" type="button">📷 CAM</button>
+                <button id="ps5-fin-board" class="ps5-so-btn board" type="button">🏆 STAGE</button>
+              </div>
+            </div>
+            <div class="ps5-finish-right">
+              <div id="ps5-finish-leaderboard" class="ps5-finish-lb"></div>
+              <div class="ps5-tp-dual">
+                <button id="ps5-tp-race-again" class="ps5-tp-start-btn" type="button">RACE AGAIN</button>
+                <button id="ps5-tp-finish-menu" class="ps5-tp-chip" type="button">SHOWROOM</button>
+              </div>
+            </div>
           </div>
 
           <div class="ps5-tp-footer">
@@ -1288,16 +1311,13 @@
     </div>
   </div>
 
-  <!-- WINNER / AAA PODIUM & TELEMETRY SCREEN -->
+  <!-- WINNER / LIVE 3D PODIUM SHOW-OFF STAGE & LEADERBOARD -->
   <div id="winner-screen" class="overlay-screen winner-overlay hidden">
     <canvas id="winner-fx-canvas" aria-hidden="true"></canvas>
-    <div class="winner-backdrop-glow"></div>
 
-    <div class="winner-shell">
-      <div class="winner-checker-bar" aria-hidden="true"></div>
-
-      <!-- Champion Header -->
-      <header class="winner-hero-head">
+    <!-- Top Floating Bar: Champion Title & Live 3D Stage Controls -->
+    <header class="winner-stage-topbar">
+      <div class="winner-hero-head">
         <div class="winner-kicker-row">
           <span class="winner-flag-pill">CHECKERED FLAG</span>
           <span id="winner-track-pill" class="winner-meta-pill">COASTAL ROAD</span>
@@ -1305,46 +1325,57 @@
         </div>
         <h2 id="winner-title" class="winner-title">PLAYER 1 WINS!</h2>
         <div id="winner-car" class="winner-car">FERRARI F40 · ICON</div>
-      </header>
-
-      <!-- Main 2-Column Podium + Classification Layout -->
-      <div class="winner-grid">
-        <!-- Left: Elevated 2nd / 1st / 3rd Podium Stage -->
-        <section class="winner-podium-stage" aria-label="Podium Standings">
-          <div id="winner-podium" class="winner-podium"></div>
-          <div id="winner-telemetry" class="winner-telemetry"></div>
-        </section>
-
-        <!-- Right: Official Classification, Fastest Lap & Rewards -->
-        <section class="winner-standings-panel" aria-label="Race Results">
-          <div class="winner-panel-head">
-            <span>OFFICIAL CLASSIFICATION</span>
-            <span id="winner-fastest-badge" class="winner-fastest-pill hidden">FASTEST LAP</span>
-          </div>
-          <div class="results-table" id="results-table">
-            <div class="res-row header">
-              <span>POS</span><span>DRIVER</span><span>TIME / GAP</span><span>BEST LAP</span>
-            </div>
-          </div>
-
-          <div id="winner-ach-box" class="winner-ach-box hidden"></div>
-
-          <div class="winner-reward-card">
-            <div class="winner-reward-top">
-              <span class="winner-reward-label">RACE REWARDS</span>
-              <span id="winner-total-cr" class="winner-total-cr">+0 CR</span>
-            </div>
-            <div id="winner-reward-box" class="winner-reward-box"></div>
-          </div>
-        </section>
       </div>
 
-      <!-- Action Bar -->
+      <div class="winner-stage-controls">
+        <div id="win-angle-btns" class="seg-btns compact-seg so-angle-seg">
+          <button data-win-angle="front" class="active" type="button">FRONT</button>
+          <button data-win-angle="rear" type="button">🔥 REAR</button>
+          <button data-win-angle="wide" type="button">WIDE</button>
+        </div>
+        <button id="btn-win-neon" class="sr-tool-btn" type="button">NEON</button>
+        <button id="btn-win-lights" class="sr-tool-btn" type="button">💡 LIGHTS</button>
+        <button id="btn-win-rev-all" class="sr-tool-btn sr-rev-btn" type="button">🔥 REV ALL</button>
+        <button id="btn-winner-toggle-stage" class="btn-primary ps5-btn-blue winner-stage-toggle-btn" type="button">🔥 SHOW-OFF STAGE</button>
+      </div>
+    </header>
+
+    <!-- Right-Docked Frosted Glass Leaderboard & Telemetry Panel -->
+    <aside id="winner-board-dock" class="winner-board-dock" aria-label="Official Leaderboard">
+      <div class="winner-checker-bar" aria-hidden="true"></div>
+      <div class="winner-panel-head">
+        <span>OFFICIAL LEADERBOARD</span>
+        <span id="winner-fastest-badge" class="winner-fastest-pill hidden">FASTEST LAP</span>
+      </div>
+      <div class="results-table" id="results-table">
+        <div class="res-row header">
+          <span>POS</span><span>DRIVER</span><span>TIME / GAP</span><span>BEST LAP</span>
+        </div>
+      </div>
+
+      <div id="winner-telemetry" class="winner-telemetry"></div>
+
+      <div id="winner-ach-box" class="winner-ach-box hidden"></div>
+
+      <div class="winner-reward-card">
+        <div class="winner-reward-top">
+          <span class="winner-reward-label">RACE REWARDS</span>
+          <span id="winner-total-cr" class="winner-total-cr">+0 CR</span>
+        </div>
+        <div id="winner-reward-box" class="winner-reward-box"></div>
+      </div>
+
       <footer class="winner-actions">
         <button id="btn-play-again" class="btn-primary winner-btn-main">RACE AGAIN</button>
         <button id="btn-winner-next-track" class="btn-secondary winner-btn-next">NEXT TRACK &rarr;</button>
-        <button id="btn-winner-menu" class="btn-secondary winner-btn-menu">&larr; BACK (<span id="winner-countdown">12</span>s)</button>
+        <button id="btn-winner-menu" class="btn-secondary winner-btn-menu">&larr; SHOWROOM</button>
       </footer>
+    </aside>
+
+    <!-- Bottom Interactive 3D Podium Driver Cards -->
+    <div class="winner-stage-bottom">
+      <div class="winner-orbit-hint">DRAG TO ORBIT 3D STAGE · CLICK CAR CARD OR USE PHONE TO REV FLAMES</div>
+      <div id="winner-stage-cards" class="so-driver-cards winner-stage-cards"></div>
     </div>
   </div>
 
@@ -1399,6 +1430,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/boot.js?v=53"></script>
+  <script type="module" src="./src/boot.js?v=54"></script>
 </body>
 </html>

@@ -80,6 +80,8 @@ export class CarPhysics {
     this.bestLapTime = Infinity;
     this.finished = false;
     this.finishTime = 0;
+    this.dnf = false;
+    this._notifiedFinish = false;
     this.place = this.index + 1;
   }
 
@@ -549,7 +551,7 @@ export class CarPhysics {
     }
 
     // --- LAP & CHECKPOINT PROGRESSION ---
-    if (canMove && !this.finished) {
+    if (canMove && !this.finished && !this.dnf) {
       const currT = postSurf.t;
       // Advance sectors monotonically (0 -> 0.25 -> 0.5 -> 0.75)
       if (currT > 0.15 && currT < 0.4 && this.maxSector === 0) this.maxSector = 1;

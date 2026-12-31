@@ -2,8 +2,8 @@
  * Full-Screen PlayStation 5 DualSense Wireless Controller UI.
  * Supports both ultra-fast standalone boot (?ps5=CODE) and launching from the showroom.
  */
-import { PS5ControllerLink, normalizeRoomCode } from './ps5Network.js?v=53';
-import { renderCarPreviewSvg } from './carPreviewSvg.js?v=53';
+import { PS5ControllerLink, normalizeRoomCode } from './ps5Network.js?v=54';
+import { renderCarPreviewSvg } from './carPreviewSvg.js?v=54';
 
 const NAME_STORAGE_KEY = 'vale_ps5_ctrl_name_v1';
 const STEER_STORAGE_KEY = 'vale_ps5_steer_v1';
@@ -88,6 +88,17 @@ export class PS5ControllerUI {
     this.tpLap = document.getElementById('ps5-tp-lap');
     this.tpTurbo = document.getElementById('ps5-tp-turbo');
     this.tpHp = document.getElementById('ps5-tp-hp');
+    this.tpDnfBanner = document.getElementById('ps5-tp-dnf-banner');
+
+    // Finish leaderboard & post-race show-off controls
+    this.finRankEl = document.getElementById('ps5-fin-rank');
+    this.finSubEl = document.getElementById('ps5-fin-sub');
+    this.finLeaderboardEl = document.getElementById('ps5-finish-leaderboard');
+    this.btnFinRev = document.getElementById('ps5-fin-rev');
+    this.btnFinLights = document.getElementById('ps5-fin-lights');
+    this.btnFinNeon = document.getElementById('ps5-fin-neon');
+    this.btnFinCam = document.getElementById('ps5-fin-cam');
+    this.btnFinBoard = document.getElementById('ps5-fin-board');
 
     // Steering zones
     this.zonePad = document.getElementById('ps5-steer-pad');
@@ -198,9 +209,10 @@ export class PS5ControllerUI {
       this.hostState.state = 'menu';
       if (this.btnConnect) this.btnConnect.disabled = false;
       if (this.padView) {
-        this.padView.classList.remove('lobby-mode', 'kb-mode');
+        this.padView.classList.remove('lobby-mode', 'finish-mode', 'kb-mode');
         this.padView.classList.add('hidden');
       }
+      this.tpDnfBanner?.classList.add('hidden');
       if (this.joinView) this.joinView.classList.remove('hidden');
       this._setJoinStatus(reason || 'Disconnected from Host.', true);
     };
@@ -280,6 +292,14 @@ export class PS5ControllerUI {
     bindActionBtn('ps5-tp-pause-menu', 'menu');
     bindActionBtn('ps5-tp-race-again', 'start');
     bindActionBtn('ps5-tp-finish-menu', 'menu');
+    bindActionBtn('ps5-fin-lights', 'lights');
+    bindActionBtn('ps5-fin-neon', 'neon');
+    bindActionBtn('ps5-fin-cam', 'cam');
+    bindActionBtn('ps5-fin-board', 'toggleBoard');
+    this.btnFinRev?.addEventListener('click', () => {
+      this._vibrate([35, 20, 55, 20, 35]);
+      this.link.sendAction('rev');
+    });
     bindActionBtn('ps5-tp-cam', 'cam');
     bindActionBtn('ps5-tp-options', 'pause');
 
@@ -548,6 +568,30 @@ export class PS5ControllerUI {
           this.link.sendAction('start');
           return;
         }
+        if (code === 'KeyF') {
+          this.btnFinRev?.click();
+          return;
+        }
+        if (code === 'KeyL') {
+          this.link.sendAction('lights');
+          return;
+        }
+        if (code === 'KeyN') {
+          this.link.sendAction('neon');
+          return;
+        }
+        if (code === 'KeyC') {
+          this.link.sendAction('cam');
+          return;
+        }
+        if (code === 'KeyB') {
+          this.link.sendAction('toggleBoard');
+          return;
+        }
+        if (code === 'Escape') {
+          this.link.sendAction('menu');
+          return;
+        }
       } else if (isRace) {
         if (code === 'KeyC') {
           this.link.sendAction('cam');
@@ -670,11 +714,16 @@ export class PS5ControllerUI {
       this._zeroInputs();
     }
     const isLobby = st === 'menu' || st === 'showoff';
+    const isFinish = st === 'finished';
     this.padView?.classList.toggle('lobby-mode', isLobby);
+    this.padView?.classList.toggle('finish-mode', isFinish);
     this.tpMenu?.classList.toggle('hidden', !isLobby);
     this.tpRace?.classList.toggle('hidden', st !== 'racing' && st !== 'countdown');
     this.tpPause?.classList.toggle('hidden', st !== 'paused');
-    this.tpFinish?.classList.toggle('hidden', st !== 'finished');
+    this.tpFinish?.classList.toggle('hidden', !isFinish);
+    if (st !== 'racing' && st !== 'countdown') {
+      this.tpDnfBanner?.classList.add('hidden');
+    }
     if (this.tpKicker) {
       this.tpKicker.textContent = st === 'showoff' ? '🔥 SHOW-OFF STAGE LIVE' : 'SHOW-OFF & GARAGE';
     }
@@ -697,6 +746,66 @@ export class PS5ControllerUI {
       this.tpModeLabel.textContent = pCount === 1 ? '1P vs AI' : `${pCount}P SPLIT`;
     }
     if (isLobby) this._renderCarPreview();
+    if (isFinish) this._renderFinishView();
+  }
+
+  _escapeText(s) {
+    return String(s || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  _renderFinishView() {
+    const results = Array.isArray(this.hostState.raceResults) ? this.hostState.raceResults : [];
+    const myRes = results.find((r) => r.isHuman && r.slot === this.slot) || results[0] || null;
+    const slotCars = Array.isArray(this.hostState.slotCars) ? this.hostState.slotCars : [];
+    const sc = slotCars[this.slot] || null;
+
+    if (this.finRankEl) {
+      if (myRes?.dnf) {
+        this.finRankEl.textContent = 'DNF';
+        this.finRankEl.className = 'ps5-fin-rank dnf';
+      } else if (myRes) {
+        this.finRankEl.textContent = `${myRes.rankLabel} PLACE`;
+        this.finRankEl.className = `ps5-fin-rank${myRes.place === 1 ? ' win' : ''}`;
+      } else {
+        this.finRankEl.textContent = 'FINISHED';
+        this.finRankEl.className = 'ps5-fin-rank';
+      }
+    }
+    if (this.finSubEl) {
+      if (myRes?.dnf) {
+        this.finSubEl.textContent = `TIME EXPIRED · ${myRes.lapProgress || ''}`.trim();
+      } else if (myRes) {
+        this.finSubEl.textContent = myRes.place === 1
+          ? `CHAMPION · ${myRes.timeStr}`
+          : `${myRes.timeStr} · ${myRes.gapStr}`;
+      } else {
+        this.finSubEl.textContent = 'SHOW-OFF ON HOST SCREEN';
+      }
+    }
+    if (this.finLeaderboardEl) {
+      if (!results.length) {
+        this.finLeaderboardEl.innerHTML = `<div class="ps5-fin-empty">Waiting for leaderboard...</div>`;
+      } else {
+        this.finLeaderboardEl.innerHTML = results.map((r) => {
+          const isMe = r.isHuman && r.slot === this.slot;
+          const timeTxt = r.dnf ? 'DNF' : r.timeStr;
+          return (
+            `<div class="ps5-fin-row${isMe ? ' me' : ''}${r.place === 1 && !r.dnf ? ' first' : ''}${r.dnf ? ' dnf' : ''}">` +
+            `<span class="pfr-pos">${this._escapeText(r.rankLabel)}</span>` +
+            `<span class="pfr-name">${this._escapeText(r.name)}<small>${this._escapeText(r.car)}${r.isHuman ? '' : ' · AI'}</small></span>` +
+            `<span class="pfr-time">${this._escapeText(timeTxt)}</span>` +
+            `</div>`
+          );
+        }).join('');
+      }
+    }
+    this.btnFinLights?.classList.toggle('active', !!sc?.lightsOn);
+    this.btnFinNeon?.classList.toggle('active', !!sc?.underglowHex);
+    if (this.btnFinBoard) {
+      const stageOnly = !!this.hostState.postRaceStageOnly;
+      this.btnFinBoard.textContent = stageOnly ? '🏆 BOARD' : '🔥 STAGE';
+      this.btnFinBoard.classList.toggle('active', stageOnly);
+    }
   }
 
   _applyTelemetry(tel) {
@@ -726,6 +835,23 @@ export class PS5ControllerUI {
     const showShift = !!tel.manual;
     this.btnShiftDown?.classList.toggle('hidden', !showShift);
     this.btnShiftUp?.classList.toggle('hidden', !showShift);
+
+    if (this.tpDnfBanner) {
+      const hasDnfLeft = tel.dnfLeft !== null && tel.dnfLeft !== undefined;
+      if (tel.dnf) {
+        this.tpDnfBanner.textContent = 'DNF · TIME EXPIRED';
+        this.tpDnfBanner.className = 'ps5-tp-dnf-banner dnf';
+      } else if (tel.fin) {
+        const waitTxt = hasDnfLeft ? ` · WAITING ${tel.dnfLeft}s` : '';
+        this.tpDnfBanner.textContent = `✓ FINISHED · ${tel.pos || ''}${tel.finTime ? ' · ' + tel.finTime : ''}${waitTxt}`;
+        this.tpDnfBanner.className = 'ps5-tp-dnf-banner fin';
+      } else if (hasDnfLeft) {
+        this.tpDnfBanner.textContent = `⏱ ${tel.dnfLeft}s TO FINISH OR DNF!`;
+        this.tpDnfBanner.className = 'ps5-tp-dnf-banner warn';
+      } else {
+        this.tpDnfBanner.classList.add('hidden');
+      }
+    }
   }
 
   _pushInput() {

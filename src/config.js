@@ -148,6 +148,7 @@ export const QUALITY_PRESETS = {
 
 export const RACE_CONFIG = {
   totalLaps: 3,
+  dnfTimeLimit: 15,
   trackWidth: 16.5,
   kerbWidth: 1.65,
   shoulderWidth: 5.5,

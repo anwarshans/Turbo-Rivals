@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { buildCarModel } from './car.js?v=53';
-import { loadVehicleGLB } from './modelLoader.js?v=53';
+import { buildCarModel } from './car.js?v=54';
+import { loadVehicleGLB } from './modelLoader.js?v=54';
 
 const CAMERA_PRESETS = {
   hero:  { yaw: 0.64, pitch: 0.15, dist: 5.45, yOff: 0.56, label: 'HERO' },
@@ -146,6 +146,8 @@ export class ShowroomStage {
     this.focus = 'both';
     this.showoffAngle = 'front';
     this.showoffSwayTime = 0;
+    this.podiumLayout = 'split';
+    this.podiumSlotHeights = [0.28, 0.14, 0.08, 0.02];
     this.lastSlotCount = 0;
     this.lightsOn = false;
     this.slotLightsOn = [false, false, false, false];
@@ -574,6 +576,49 @@ export class ShowroomStage {
     this.showoffStage.visible = false;
     this.scene.add(this.showoffStage);
 
+    // 4-Car Post-Race Podium Show-Off Stage (stepped metallic pedestals: 1st Gold, 2nd Silver, 3rd Bronze, 4th Slate)
+    this.podiumStage = new THREE.Group();
+    const podiumCols = [0xffd978, 0xcbd5e1, 0xe2a77b, 0x64748b];
+    const podiumHeights = [0.28, 0.14, 0.08, 0.02];
+    this.podiumPlinths = [];
+    this.podiumRingMats = [];
+    for (let i = 0; i < 4; i++) {
+      const grp = new THREE.Group();
+      const ph = podiumHeights[i];
+      const radTop = i === 0 ? 2.28 : 2.10;
+      const radBot = radTop + 0.18;
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(radTop, radBot, ph, 64), podiumMat);
+      disc.position.y = ph * 0.5;
+      disc.receiveShadow = true;
+      const rGeo = new THREE.RingGeometry(radTop - 0.08, radTop + 0.02, 80);
+      rGeo.rotateX(-Math.PI / 2);
+      const rMat = new THREE.MeshBasicMaterial({ color: podiumCols[i], transparent: true, opacity: i === 0 ? 0.96 : 0.84 });
+      const ring = new THREE.Mesh(rGeo, rMat);
+      ring.position.y = ph + 0.005;
+      grp.add(disc, ring);
+
+      if (i === 0) {
+        const halo = new THREE.Mesh(
+          new THREE.RingGeometry(radBot - 0.06, radBot + 0.24, 80).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({
+            color: 0xffd978,
+            transparent: true,
+            opacity: 0.28,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        halo.position.y = 0.008;
+        grp.add(halo);
+      }
+
+      this.podiumStage.add(grp);
+      this.podiumPlinths.push(grp);
+      this.podiumRingMats.push(rMat);
+    }
+    this.podiumStage.visible = false;
+    this.scene.add(this.podiumStage);
+
     // Subtle atmospheric studio dust motes (single additive Points draw call)
     const moteCount = 60;
     const motePos = new Float32Array(moteCount * 3);
@@ -856,24 +901,40 @@ export class ShowroomStage {
     return this.showoffAngle;
   }
 
+  setPodiumLayout(layout = 'split') {
+    this.podiumLayout = layout === 'stage' ? 'stage' : 'split';
+    if (this.mode === 'podium') {
+      this.setFocus('both');
+    }
+  }
+
   setFocus(focus) {
     this.focus = focus;
-    if (this.mode === 'showoff') {
+    if (this.mode === 'showoff' || this.mode === 'podium') {
       const cnt = Math.max(1, this.slots.filter(Boolean).length);
-      const baseDist = cnt <= 1 ? 5.8 : (cnt === 2 ? 8.8 : (cnt === 3 ? 10.8 : 12.2));
+      const isPodium = this.mode === 'podium';
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const useSplitShift = isPodium && this.podiumLayout === 'split' && aspect > 1.25;
+      const shiftSign = this.showoffAngle === 'rear' ? -1 : 1;
+      const xShift = useSplitShift ? shiftSign * (cnt <= 1 ? 1.35 : 1.75) : 0;
+      const baseDist = isPodium
+        ? (cnt <= 1 ? 5.6 : (cnt === 2 ? 8.2 : (cnt === 3 ? 10.6 : 12.6)))
+        : (cnt <= 1 ? 5.8 : (cnt === 2 ? 8.8 : (cnt === 3 ? 10.8 : 12.2)));
+      const splitDistBoost = useSplitShift ? 1.12 : 1.0;
+
       if (this.showoffAngle === 'rear') {
-        this.desiredLookTarget.set(0, 0.68, cnt >= 3 ? 0.12 : 0.08);
-        this.targetDist = baseDist * 0.98;
+        this.desiredLookTarget.set(xShift, isPodium ? 0.80 : 0.68, cnt >= 3 ? 0.12 : 0.08);
+        this.targetDist = baseDist * 0.98 * splitDistBoost;
         this.targetYaw = Math.PI;
-        this.targetPitch = 0.15;
+        this.targetPitch = 0.16;
       } else if (this.showoffAngle === 'wide') {
-        this.desiredLookTarget.set(0, 0.62, cnt >= 3 ? 0.18 : 0.1);
-        this.targetDist = baseDist + 1.4;
+        this.desiredLookTarget.set(xShift, isPodium ? 0.72 : 0.62, cnt >= 3 ? 0.18 : 0.1);
+        this.targetDist = (baseDist + 1.4) * splitDistBoost;
         this.targetYaw = 0.24;
         this.targetPitch = 0.34;
       } else {
-        this.desiredLookTarget.set(0, 0.72, cnt >= 3 ? 0.12 : 0.08);
-        this.targetDist = baseDist;
+        this.desiredLookTarget.set(xShift, isPodium ? 0.82 : 0.72, cnt >= 3 ? 0.12 : 0.08);
+        this.targetDist = baseDist * splitDistBoost;
         this.targetYaw = 0.0;
         this.targetPitch = 0.17;
       }
@@ -903,28 +964,34 @@ export class ShowroomStage {
   /**
    * Synchronizes 1P, 2P, or 1–4P PS5 Show-Off V-formation staged cars.
    */
-  syncCars({ mode, specs, paints, customs, focus, count: countOverride = null, slotLights = null, slotBadges = null }) {
+  syncCars({ mode, specs, paints, customs, focus, count: countOverride = null, slotLights = null, slotBadges = null, slotRingColors = null }) {
     const modeChanged = this.mode !== mode;
     this.mode = mode;
 
-    const isShowoff = mode === 'showoff';
+    const isPodium = mode === 'podium';
+    const isShowoff = mode === 'showoff' || isPodium;
     const count = isShowoff
       ? Math.max(1, Math.min(4, countOverride || specs.length || 1))
       : (mode === 'single' ? 1 : 2);
     const countChanged = this.lastSlotCount !== count;
     this.lastSlotCount = count;
 
-    if (this.singleStage) this.singleStage.visible = mode === 'single' || (isShowoff && count === 1);
-    this.twinRings.visible = mode === 'multi' || (isShowoff && count === 2);
+    if (this.singleStage) this.singleStage.visible = mode === 'single' || (mode === 'showoff' && count === 1);
+    this.twinRings.visible = mode === 'multi' || (mode === 'showoff' && count === 2);
     if (this.showoffStage) {
-      this.showoffStage.visible = isShowoff && count >= 3;
+      this.showoffStage.visible = mode === 'showoff' && count >= 3;
       this.showoffPlinths.forEach((p, idx) => { p.visible = idx < count; });
+    }
+    if (this.podiumStage) {
+      this.podiumStage.visible = isPodium;
+      this.podiumPlinths.forEach((p, idx) => { p.visible = isPodium && idx < count; });
     }
 
     // Tint podium LED ring to match active car accent (or cyan in Neon mood!)
     const activeSpec = specs[mode === 'single' ? 0 : (focus === 'p2' ? 1 : 0)];
     if (activeSpec) {
-      if (this.mood === 'neon') this.targetAccentColor.setHex(0x00f0ff);
+      if (isPodium) this.targetAccentColor.setHex(0xffd978);
+      else if (this.mood === 'neon') this.targetAccentColor.setHex(0x00f0ff);
       else this.targetAccentColor.set(activeSpec.accent || '#e8b85a');
     }
 
@@ -947,7 +1014,27 @@ export class ShowroomStage {
         [3.85, 0.72, -0.34],
       ],
     };
+    const podiumFormations = {
+      1: [[0, 0.28, 0.2, 0.20]],
+      2: [
+        [-1.65, 0.28, 0.42, 0.28],
+        [2.05, 0.14, -0.35, -0.30],
+      ],
+      3: [
+        [0, 0.28, 0.55, 0.14],
+        [-3.15, 0.14, -0.35, 0.38],
+        [3.15, 0.08, -0.35, -0.36],
+      ],
+      4: [
+        [-1.15, 0.28, 0.62, 0.16],
+        [-3.85, 0.14, -0.28, 0.40],
+        [1.65, 0.08, 0.04, -0.22],
+        [4.25, 0.02, -0.82, -0.44],
+      ],
+    };
     const activeFormation = formations[count] || formations[4];
+    const activePodium = podiumFormations[count] || podiumFormations[4];
+    const defaultPodiumCols = [0xffd978, 0xcbd5e1, 0xe2a77b, 0x64748b];
 
     for (let i = 0; i < 4; i++) {
       if (i >= count) {
@@ -1019,24 +1106,37 @@ export class ShowroomStage {
         cm.setOverheadTag?.('', '', '#e8b85a', false);
       }
 
-      // Position and angle neatly on studio floor
+      // Position and angle neatly on studio floor or stepped podium pedestals
       const root = cm.root;
-      const [px, pz, rotY] = activeFormation[i];
-      root.position.set(px, 0, pz);
-      root.rotation.set(0, rotY, 0);
-
-      if (isShowoff && count >= 3 && this.showoffPlinths[i]) {
-        this.showoffPlinths[i].position.set(px, 0, pz);
+      let px, py = 0, pz, rotY;
+      if (isPodium) {
+        [px, py, pz, rotY] = activePodium[i];
+        root.position.set(px, py, pz);
+        root.rotation.set(0, rotY, 0);
+        if (this.podiumPlinths[i]) {
+          this.podiumPlinths[i].position.set(px, 0, pz);
+        }
+        if (this.podiumRingMats[i]) {
+          const ringCol = Array.isArray(slotRingColors) && slotRingColors[i] ? slotRingColors[i] : defaultPodiumCols[i];
+          this.podiumRingMats[i].color.set(ringCol);
+        }
+      } else {
+        [px, pz, rotY] = activeFormation[i];
+        root.position.set(px, 0, pz);
+        root.rotation.set(0, rotY, 0);
+        if (isShowoff && count >= 3 && this.showoffPlinths[i]) {
+          this.showoffPlinths[i].position.set(px, 0, pz);
+        }
       }
 
       if (this.lightPools[i]) {
         this.lightPools[i].visible = true;
-        this.lightPools[i].position.set(px + Math.sin(rotY) * 3.85, 0.012, pz + Math.cos(rotY) * 3.85);
+        this.lightPools[i].position.set(px + Math.sin(rotY) * 3.85, py + 0.012, pz + Math.cos(rotY) * 3.85);
         this.lightPools[i].rotation.y = rotY;
       }
       if (this.revFlashPools[i]) {
         this.revFlashPools[i].visible = true;
-        this.revFlashPools[i].position.set(px - Math.sin(rotY) * 2.55, 0.015, pz - Math.cos(rotY) * 2.55);
+        this.revFlashPools[i].position.set(px - Math.sin(rotY) * 2.55, py + 0.015, pz - Math.cos(rotY) * 2.55);
         this.revFlashPools[i].rotation.y = rotY;
       }
     }
@@ -1090,7 +1190,7 @@ export class ShowroomStage {
     if (!this.dragging) {
       if (this.idleTimer > 0) {
         this.idleTimer -= dt;
-      } else if (this.mode === 'showoff') {
+      } else if (this.mode === 'showoff' || this.mode === 'podium') {
         this.showoffSwayTime += dt;
         const baseYaw = this.showoffAngle === 'rear' ? Math.PI : (this.showoffAngle === 'wide' ? 0.24 : 0.0);
         const amp = this.showoffAngle === 'wide' ? 0.18 : 0.24;
@@ -1115,9 +1215,11 @@ export class ShowroomStage {
     // Auto-pull camera back generously in portrait mobile viewports so the FULL supercar fits cleanly nose-to-wing!
     const portraitBoost = aspect < 1.0 ? Math.min(2.38, (1.0 / Math.max(0.40, aspect)) * 0.96) : 1.0;
     let effDist = this.dist * portraitBoost;
-    if (this.mode === 'showoff') {
+    if (this.mode === 'showoff' || this.mode === 'podium') {
       const cnt = Math.max(1, this.slots.filter(Boolean).length);
-      const halfSpan = cnt <= 1 ? 2.5 : (cnt === 2 ? 4.15 : (cnt === 3 ? 5.15 : 5.55));
+      const halfSpan = this.mode === 'podium'
+        ? (cnt <= 1 ? 2.5 : (cnt === 2 ? 3.85 : (cnt === 3 ? 5.25 : 6.15)))
+        : (cnt <= 1 ? 2.5 : (cnt === 2 ? 4.15 : (cnt === 3 ? 5.15 : 5.55)));
       const vHalfTan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
       const minFitDist = (halfSpan / (vHalfTan * Math.max(0.65, aspect))) * 1.06;
       effDist = Math.max(effDist, minFitDist);
