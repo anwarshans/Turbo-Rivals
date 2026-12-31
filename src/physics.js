@@ -86,6 +86,7 @@ export class CarPhysics {
   }
 
   applyDamage(amount, crashFX = null, audio = null) {
+    if (typeof window !== 'undefined' && window.__noCarDamage) return;
     if (amount <= 0.01) return;
     this.damage = Math.min(1.0, this.damage + amount);
     this.crashFlashTimer = Math.max(this.crashFlashTimer, Math.min(0.85, 0.25 + amount * 1.6));
@@ -425,12 +426,20 @@ export class CarPhysics {
       }
     }
     this.gear = this.reversing ? 'R' : g;
-    // Detect gear upshift OR high-RPM throttle lift-off -> bright exhaust backfire pop & flame!
-    const upshift = typeof this.gear === 'number' && typeof this.prevGear === 'number' && this.gear > this.prevGear && speedAbs > 10;
+    // Detect gear upshift, downshift OR high-RPM throttle lift-off -> mechanical shift clunk + exhaust blast!
+    const upshift = typeof this.gear === 'number' && typeof this.prevGear === 'number' && this.gear > this.prevGear && speedAbs > 5;
+    const downshift = typeof this.gear === 'number' && typeof this.prevGear === 'number' && this.gear < this.prevGear && speedAbs > 6;
     const liftOff = this.prevThrottle > 0.65 && throttle < 0.22 && this.rpmNormalized > 0.64 && speedAbs > 16;
+    if ((upshift || downshift) && audio && audio.playGearShift) {
+      audio.playGearShift(this.index, upshift);
+    }
     if ((upshift || liftOff) && this.backfireTimer <= 0) {
       this.backfireTimer = upshift ? 0.14 : 0.11;
-      if (audio) audio.playBackfire(this.index, upshift ? 0.9 : 0.65);
+      if (audio) {
+        const cid = this.spec ? this.spec.id : '';
+        audio.playBackfire(this.index, upshift ? 0.96 : 0.72, cid);
+        if (upshift) audio.playTurboBlowOff(this.index, 0.92, cid);
+      }
       if (smokeSystem) {
         smokeSystem.emit({
           x: this.x - nSin * 2.52,

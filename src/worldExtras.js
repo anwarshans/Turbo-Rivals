@@ -15,7 +15,8 @@ function mulberry32(seed) {
  * 2. Hundreds of animated cheering 3D spectators waving arms & jumping as cars roar past
  * 3. Interactive road distractions (knockable orange cones, tire/chicane barriers, oil slicks, turbo boost pads)
  */
-export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
+export function buildWorldExtras(scene, track, textures, { csm = null, trackId = 'coastal' } = {}) {
+  const isBlackpine = trackId === 'blackpine';
   const group = new THREE.Group();
   group.name = 'WorldExtras';
   const rand = mulberry32(2027);
@@ -102,6 +103,17 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
   }
 
   function addBuilding(x, y, z, w, h, d, yaw, isTower, variantIdx) {
+    // Hard safety guard: NEVER allow any building (or its podium/corners) to overlap ANY part of the road!
+    const clearance = barrierHalfW + Math.max(w, d) * 0.68 + 6.5;
+    const minD2 = clearance * clearance;
+    const sts = track.stations;
+    for (let si = 0; si < sts.length; si += 2) {
+      const sp = sts[si].pos;
+      const dx = x - sp.x;
+      const dz = z - sp.z;
+      if (dx * dx + dz * dz < minD2) return;
+    }
+
     const bodyBucket = isTower
       ? (variantIdx % 2 === 0 ? cityBuckets.towerA : cityBuckets.towerB)
       : cityBuckets[`facade${variantIdx % 3}`];
@@ -147,7 +159,7 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
   ];
 
   let bIdx = 0;
-  for (const zr of cityRanges) {
+  for (const zr of (isBlackpine ? [] : cityRanges)) {
     for (let i = zr.start; i <= zr.end; i += zr.step) {
       const st = track.stations[i % track.samples];
       const yaw = Math.atan2(st.tangent.x, st.tangent.z);
@@ -229,7 +241,7 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
 
   // Start/finish grandstands packed with jumping fans (both sides!)
   const st0 = track.stations[0];
-  for (let s = -1; s <= 1; s++) {
+  if (!isBlackpine) for (let s = -1; s <= 1; s++) {
     for (let tier = 0; tier < 6; tier++) {
       for (let k = -13; k <= 13; k += 2.2) {
         if (rand() < 0.14) continue;
@@ -262,7 +274,7 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
     { start: 185, end: 225, side: -1, step: 2 },
     { start: 292, end: 356, side: 1, step: 2 },
   ];
-  for (const cz of crowdZones) {
+  if (!isBlackpine) for (const cz of crowdZones) {
     for (let i = cz.start; i <= cz.end; i += cz.step) {
       const st = track.stations[i % track.samples];
       const count = 2 + Math.floor(rand() * 2);
@@ -292,10 +304,10 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
   const fanMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6be9e, roughness: 0.8 });
 
-  const fanTorsos = new THREE.InstancedMesh(torsoGeo, fanMat, nFans);
-  const fanHeads = new THREE.InstancedMesh(headGeo, skinMat, nFans);
-  const fanArmsL = new THREE.InstancedMesh(armGeo, fanMat, nFans);
-  const fanArmsR = new THREE.InstancedMesh(armGeo, fanMat, nFans);
+  const fanTorsos = new THREE.InstancedMesh(torsoGeo, fanMat, Math.max(0, nFans));
+  const fanHeads = new THREE.InstancedMesh(headGeo, skinMat, Math.max(0, nFans));
+  const fanArmsL = new THREE.InstancedMesh(armGeo, fanMat, Math.max(0, nFans));
+  const fanArmsR = new THREE.InstancedMesh(armGeo, fanMat, Math.max(0, nFans));
 
   for (let i = 0; i < nFans; i++) {
     const f = fanPositions[i];
@@ -303,9 +315,11 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
     fanArmsL.setColorAt(i, f.color);
     fanArmsR.setColorAt(i, f.color);
   }
-  fanTorsos.instanceColor.needsUpdate = true;
-  fanArmsL.instanceColor.needsUpdate = true;
-  fanArmsR.instanceColor.needsUpdate = true;
+  if (nFans > 0) {
+    fanTorsos.instanceColor.needsUpdate = true;
+    fanArmsL.instanceColor.needsUpdate = true;
+    fanArmsR.instanceColor.needsUpdate = true;
+  }
   fanTorsos.frustumCulled = false;
   fanHeads.frustumCulled = false;
   fanArmsL.frustumCulled = false;
@@ -352,6 +366,7 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
   });
 
   function spawnCone(idx, lat) {
+    return; // Removed per user request for cleaner, fairer racing
     const st = track.stations[idx % track.samples];
     const p = st.pos.clone().addScaledVector(st.right, lat);
     const cg = new THREE.Group();
@@ -380,6 +395,7 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
   }
 
   function spawnBarrier(idx, lat) {
+    return; // Removed per user request for cleaner, fairer racing
     const st = track.stations[idx % track.samples];
     const p = st.pos.clone().addScaledVector(st.right, lat);
     const bg = new THREE.Group();
@@ -479,22 +495,22 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
     spawnBarrier(idx, lat);
   }
 
-  // Glossy oil slick puddles
-  for (const [idx, lat] of [
+  // Glossy oil slick puddles (skip on haunted forest night track so road stays readable)
+  if (!isBlackpine) for (const [idx, lat] of [
     [36, 3.2], [96, -2.8], [176, 2.4], [232, -3.5], [312, 2.8], [386, -2.2],
   ]) {
     spawnOilSlick(idx, lat);
   }
 
-  // Glowing electric-cyan Turbo Speed-Boost Pads on strategic risk/reward lines!
-  for (const [idx, lat] of [
+  // Glowing electric-cyan Turbo Speed-Boost Pads (disabled on Blackpine Hollow)
+  if (!isBlackpine) for (const [idx, lat] of [
     [14, 0.0], [66, -1.5], [138, 2.5], [218, -2.0], [302, 0.5], [362, -2.4],
   ]) {
     spawnBoostPad(idx, lat);
   }
 
-  // Glowing emerald Recovery Booster / Repair Pads (full instant repair + back up to racing speed!)
-  for (const [idx, lat] of [
+  // Glowing emerald Recovery Booster / Repair Pads (disabled on Blackpine Hollow)
+  if (!isBlackpine) for (const [idx, lat] of [
     [42, -3.5], [102, 0.0], [164, 3.2], [226, 2.2], [274, -2.8], [328, 1.8], [392, 0.0],
   ]) {
     spawnRepairPad(idx, lat);
@@ -549,13 +565,15 @@ export function buildWorldExtras(scene, track, textures, { csm = null } = {}) {
     dummy.updateMatrix();
     fanArmsR.setMatrixAt(i, dummy.matrix);
   }
-  fanTorsos.instanceMatrix.needsUpdate = true;
-  fanHeads.instanceMatrix.needsUpdate = true;
-  fanArmsL.instanceMatrix.needsUpdate = true;
-  fanArmsR.instanceMatrix.needsUpdate = true;
+  if (nFans > 0) {
+    fanTorsos.instanceMatrix.needsUpdate = true;
+    fanHeads.instanceMatrix.needsUpdate = true;
+    fanArmsL.instanceMatrix.needsUpdate = true;
+    fanArmsR.instanceMatrix.needsUpdate = true;
+  }
 
   function updateQuality(q) {
-    activeFanCount = Math.max(16, Math.floor(nFans * THREE.MathUtils.clamp(q.crowdDensity ?? 1.0, 0.1, 1.0)));
+    activeFanCount = nFans === 0 ? 0 : Math.max(16, Math.floor(nFans * THREE.MathUtils.clamp(q.crowdDensity ?? 1.0, 0.1, 1.0)));
     fanTorsos.count = activeFanCount;
     fanHeads.count = activeFanCount;
     fanArmsL.count = activeFanCount;

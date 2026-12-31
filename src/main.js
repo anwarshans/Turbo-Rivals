@@ -5,7 +5,7 @@ import {
   NPC_DIFFICULTIES, NPC_STYLES, NPC_NAMES,
   RIM_COLORS, CALIPER_COLORS, UNDERGLOW_COLORS, TUNING_UPGRADES,
   TIME_OF_DAY_PRESETS, GAME_MODES,
-} from './config.js?v=54';
+} from './config.js?v=79';
 import { ProgressionManager, ACHIEVEMENTS } from './progression.js?v=54';
 import { GameModeController } from './gameModes.js?v=54';
 import { loadAllTextures } from './textures.js?v=54';
@@ -15,16 +15,20 @@ import { VolumetricSmokeSystem } from './shaders/volumetricSmoke.js?v=54';
 import { CrashFXSystem } from './shaders/crashFX.js?v=54';
 import { WeatherSystem } from './shaders/weather.js?v=54';
 import { SplitScreenPostProcess } from './shaders/postProcess.js?v=54';
-import { buildTrack } from './track.js?v=54';
-import { buildWorldExtras } from './worldExtras.js?v=54';
-import { buildCarModel } from './car.js?v=54';
-import { ShowroomStage } from './showroom.js?v=54';
+import { buildTrack } from './track.js?v=81';
+import { buildWorldExtras } from './worldExtras.js?v=71';
+import { buildCarModel } from './car.js?v=68';
+import { getCar3DThumbUrl } from './carThumb3D.js?v=55';
+import { WeatherOverlay } from './weatherOverlay.js?v=2';
+const weatherOverlay = new WeatherOverlay();
+import { initAdminShowroomLights, SHOWROOM_LIGHT_PRESETS } from './showroomLights.js?v=56';
+import { ShowroomStage } from './showroom.js?v=57';
 import { loadVehicleGLB } from './modelLoader.js?v=54';
-import { CarPhysics } from './physics.js?v=54';
+import { CarPhysics } from './physics.js?v=71';
 import { AIDriver, TrafficSystem } from './ai.js?v=54';
 import { RaceCamera } from './camera.js?v=54';
 import { InputManager, formatKeyCode } from './input.js?v=54';
-import { AudioEngine } from './audio.js?v=54';
+import { AudioEngine } from './audio.js?v=73';
 import { HudManager, formatTime } from './hud.js?v=54';
 import { PS5Host } from './ps5Network.js?v=54';
 import { renderQrToSvg } from './qrCode.js?v=54';
@@ -90,13 +94,14 @@ const _dynSunDir = new THREE.Vector3();
 const _dynSunB = new THREE.Vector3();
 
 function getTrackWeatherCycle(trackId) {
+  if (trackId === 'blackpine') return ['fog', 'wind', 'rain', 'fog', 'wind'];
   if (trackId === 'mountain' || trackId === 'forest') return ['sunny', 'wind', 'rain', 'fog', 'snow', 'sunny'];
   if (trackId === 'desert') return ['sunny', 'wind', 'fog', 'sunny', 'wind'];
   return ['sunny', 'wind', 'rain', 'fog', 'sunny', 'rain'];
 }
 
 function getInitialTodPhase(trackId) {
-  if (trackId === 'nightcity') return 0.60;
+  if (trackId === 'nightcity' || trackId === 'blackpine') return 0.60;
   if (trackId === 'city') return 0.30;
   return 0.04;
 }
@@ -648,6 +653,10 @@ function applySplitLayout(layout) {
 function getEffectiveAtmosphere() {
   const t = currentTrackPreset;
   const w = currentWeatherPreset;
+  // Blackpine Hollow is ALWAYS locked to haunted moonlit Night Mode!
+  if (t.lockNight) {
+    return { t, w, isNight: true, autoLights: true };
+  }
   const tod = currentTod !== 'auto' ? TIME_OF_DAY_PRESETS[currentTod] : null;
   if (!tod) return { t, w, isNight: (t.nightFactor || 0) >= 0.6, autoLights: !!(t.headlightsAuto || w.headlightsAuto) };
   return {
@@ -672,14 +681,16 @@ function getEffectiveAtmosphere() {
 
 function ensureTrackLayout(preset) {
   const desired = preset?.layout === 'straight' ? 'straight' : 'circuit';
-  if (track.layout === desired) {
-    water.mesh.visible = desired !== 'straight';
+  const presetId = preset?.id || 'coastal';
+  if (track.layout === desired && track._presetId === presetId) {
+    water.mesh.visible = presetId === 'coastal' || presetId === 'forest';
     return;
   }
   if (track.group) scene.remove(track.group);
   if (worldExtras.group) scene.remove(worldExtras.group);
-  track = buildTrack(scene, textures, { csm, quality: currentQuality, layout: desired });
-  worldExtras = buildWorldExtras(scene, track, textures, { csm });
+  track = buildTrack(scene, textures, { csm, quality: currentQuality, layout: desired, trackId: presetId, elevationScale: preset?.elevationScale || 1.0 });
+  track._presetId = presetId;
+  worldExtras = buildWorldExtras(scene, track, textures, { csm, trackId: presetId });
   const envTex = currentQuality.dynamicEnvSize === 0 && bakedWorldEnv ? bakedWorldEnv.texture : cubeRT.texture;
   track.setDynamicEnvMap(envTex);
   worldExtras.setDynamicEnvMap(envTex);
@@ -688,7 +699,7 @@ function ensureTrackLayout(preset) {
   hud.setTrack(track);
   traffic.setTrack(track);
   modeController.setTrack(track);
-  water.mesh.visible = desired !== 'straight';
+  water.mesh.visible = presetId === 'coastal' || presetId === 'forest';
   rebuildCars();
 }
 
@@ -717,7 +728,13 @@ function applyTrackAndWeather(trackId, weatherId, { isCycleStep = false } = {}) 
   ensureTrackLayout(currentTrackPreset);
 
   const { t, w, isNight, autoLights } = getEffectiveAtmosphere();
+  window.__noCarDamage = currentTrackPreset.id === 'blackpine';
   const newSun = new THREE.Vector3(...t.sunDirection).normalize();
+  if (sky.mesh) sky.mesh.visible = !currentTrackPreset.lockNight;
+  scene.background = currentTrackPreset.lockNight ? new THREE.Color(0x020508) : null;
+  if (postFX.compositeMat?.uniforms?.uGodRaysEnabled) {
+    postFX.compositeMat.uniforms.uGodRaysEnabled.value = currentTrackPreset.lockNight ? 0.0 : (currentQuality.godRays ? 1.0 : 0.0);
+  }
   sky.setAtmosphere(t, w);
   postFX.setSunDirection(newSun);
   csm.lightDirection.copy(newSun).negate();
@@ -733,7 +750,9 @@ function applyTrackAndWeather(trackId, weatherId, { isCycleStep = false } = {}) 
   scene.fog.density = t.fogDensity * w.fogMult;
 
   weatherFX.setMode(w.particles);
+  if (typeof weatherOverlay !== 'undefined') weatherOverlay.setMode(currentTrackPreset.id === 'blackpine' && (w.id === 'sunny' || !w.id) ? 'wind' : (w.id || w.particles || 'sunny'));
   audio.setRainAmbience(w.particles === 'rain' ? 1.0 : 0.0);
+  if (audio.setForestAmbience) audio.setForestAmbience(currentTrackPreset.id === 'blackpine');
   track.applyEnvironment(t, w);
   worldExtras.setCityGlow(isNight ? 1.65 : (t.id === 'city' ? 1.0 : (w.headlightsAuto ? 0.5 : 0.0)));
 
@@ -749,7 +768,25 @@ function applyTrackAndWeather(trackId, weatherId, { isCycleStep = false } = {}) 
 }
 
 // Smooth real-time Day -> Sunset -> Night -> Dawn + Auto Weather progression during racing!
+let bpRainActive = false;
+let bpRainTimer = 8.0;
 function updateDynamicAtmosphere(dt) {
+  if (currentTrackPreset.lockNight) {
+    if (postFX.compositeMat?.uniforms?.uGodRaysEnabled) postFX.compositeMat.uniforms.uGodRaysEnabled.value = 0.0;
+    if (postFX.compositeMat?.uniforms?.uSunVisibility) postFX.compositeMat.uniforms.uSunVisibility.value = 0.0;
+    // Respect Blackpine Hollow's special headlight toggle (default ON)
+    carModels.forEach((m) => m.setHeadlightsOn?.(bpHeadlightsOn));
+    // Random dynamic rainstorms rolling in & out during the haunted forest race!
+    bpRainTimer -= dt;
+    if (bpRainTimer <= 0) {
+      bpRainActive = !bpRainActive;
+      bpRainTimer = bpRainActive ? (10 + Math.random() * 14) : (12 + Math.random() * 14);
+      weatherFX.setMode(bpRainActive ? 'rain' : 'none');
+      if (typeof weatherOverlay !== 'undefined') weatherOverlay.setMode(bpRainActive ? 'rain' : 'wind');
+      audio.setRainAmbience(bpRainActive ? 0.85 : 0.0);
+    }
+    return;
+  }
   if (currentTod === 'auto') {
     // Full cinematic Day/Sunset/Night/Dawn cycle every ~120 seconds of driving!
     dynTodPhase = (dynTodPhase + dt / 120) % 1.0;
@@ -941,6 +978,11 @@ function syncShowroom(forceFocus = null) {
   updateCreditsUI();
   updateShowroomSpecs();
   renderCarCarousel();
+  // Immediately sync each player's lobby rev audio profile to their selected car
+  for (let i = 0; i < 4; i++) {
+    const _spec = CAR_SPECS[selectedCarIdx[i] % CAR_SPECS.length];
+    if (_spec) audio.setLobbyCarId(i, _spec.id);
+  }
 }
 
 function updateCreditsUI() {
@@ -1172,7 +1214,10 @@ function renderCarCarousel() {
     }
     const isActive = selectedCarIdx[targetP] === idx;
     const unlocked = progression.isUnlocked(spec.id);
-    const thumbSvg = renderCarPreviewSvg({ carId: spec.id, paintHex, lightsOn: isActive, underglowHex: null, flaming: false });
+    const thumb3D = getCar3DThumbUrl(spec, paintHex, textures);
+    const thumbHtml = thumb3D
+      ? `<img src="${thumb3D}" alt="${spec.modelTitle || spec.shortName}" style="width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;" />`
+      : renderCarPreviewSvg({ carId: spec.id, paintHex, lightsOn: isActive, underglowHex: null, flaming: false });
 
     const card = document.createElement('button');
     card.type = 'button';
@@ -1186,7 +1231,7 @@ function renderCarCarousel() {
           `${assigned.map((s) => `<span class="assign-tag p${s + 1}">P${s + 1}</span>`).join('')}` +
         `</span>` +
       `</div>` +
-      `<div class="car-card-thumb">${thumbSvg}</div>` +
+      `<div class="car-card-thumb">${thumbHtml}</div>` +
       `<div class="car-card-title">${spec.modelTitle || spec.shortName}</div>` +
       `<div class="car-card-meta"><span>${spec.classLabel}</span><span>${spec.horsepower || ''}</span></div>`;
 
@@ -1267,6 +1312,8 @@ function renderRebindGrid() {
 }
 
 function applyLaps(n) {
+  // Only the Host / Desktop can change lap count (phone controllers cannot override laps)
+  if (typeof isTouchDevice !== 'undefined' && isTouchDevice && !(ps5Host && ps5Host.active)) return;
   totalLaps = n;
   document.querySelectorAll('[data-laps]').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.laps) === n);
@@ -1486,7 +1533,10 @@ function startRace() {
   audio.unlock();
   audio.playStartup();
   closeMobileDrawers();
+  audio.releaseAllLobbyRevs();
   showroom.setActive(false);
+  bpHeadlightsOn = true;
+  syncBpHeadlightBtn();
   modeController.reset(activeRaceMode);
   rebuildCars();
   resetRaceState();
@@ -1595,6 +1645,9 @@ function goToMenu() {
   hud.setDnfCountdown(null);
   hud.setModeBanner('');
   traffic.setActive(false);
+  syncBpHeadlightBtn(true);
+  if (audio.setForestAmbience) audio.setForestAmbience(false);
+  if (typeof weatherOverlay !== 'undefined') weatherOverlay.setActive(false);
   track.setCheckpointStation(0, false);
   audio.update(carPhysics, false);
   showroom.setActive(true);
@@ -1724,7 +1777,8 @@ function revPostRacePodiumSlot(pIdx) {
   if (pIdx < 0 || pIdx >= postRacePodiumCars.length) return;
   audio.unlock();
   audio.playStartup();
-  setTimeout(() => audio.playBackfire(pIdx, 0.92), 200);
+  const _revCid = (CAR_SPECS[selectedCarIdx[pIdx] % CAR_SPECS.length] || {}).id || '';
+  setTimeout(() => audio.playBackfire(pIdx, 0.92, _revCid), 200);
   postRaceRevTimers[pIdx] = 1.15;
   const car = postRacePodiumCars[pIdx];
   if (car && car.isHuman && car.index < 4) ps5SlotRevTimer[car.index] = 1.15;
@@ -2114,13 +2168,74 @@ document.querySelectorAll('#garage-tabs button').forEach((btn) => {
   });
 });
 
-// Showroom REV button (live engine roar + backfire + 3D exhaust flames + chassis rock!)
-document.getElementById('btn-rev-engine')?.addEventListener('click', () => {
-  audio.unlock();
-  audio.playStartup();
-  setTimeout(() => audio.playBackfire(0, 0.9), 260);
-  const slot = gameMode === 'single' ? 0 : activeSetupPlayer;
-  showroom.triggerRev(slot);
+// Holdable Lobby REV System:
+//   - Player 1: hold W key OR hold "REV P1 [W]" button
+//   - Player 2: hold ArrowUp key OR hold "REV P2 [↑]" button
+//   - Each player independently revs their currently selected car's own engine sound profile.
+function setLobbyRevState(slot, held) {
+  const s = Math.max(0, Math.min(3, slot | 0));
+  const spec = CAR_SPECS[selectedCarIdx[s] % CAR_SPECS.length];
+  const carId = spec ? spec.id : '';
+  audio.setLobbyRev(s, held, carId);
+  if (held) showroom.triggerRev(s);
+  const btnId = s === 0 ? 'btn-rev-p1' : (s === 1 ? 'btn-rev-p2' : null);
+  if (btnId) document.getElementById(btnId)?.classList.toggle('revving', held);
+}
+
+function bindHoldRevButton(btnId, getSlot) {
+  const btn = document.getElementById(btnId);
+  if (!btn) return;
+  let holding = false;
+  const start = (e) => {
+    e.preventDefault();
+    holding = true;
+    btn.classList.add('revving');
+    setLobbyRevState(getSlot(), true);
+  };
+  const stop = () => {
+    if (!holding) return;
+    holding = false;
+    btn.classList.remove('revving');
+    setLobbyRevState(getSlot(), false);
+  };
+  btn.addEventListener('pointerdown', start);
+  btn.addEventListener('pointerup', stop);
+  btn.addEventListener('pointerleave', stop);
+  btn.addEventListener('pointercancel', stop);
+}
+
+bindHoldRevButton('btn-rev-p1', () => 0);
+bindHoldRevButton('btn-rev-p2', () => 1);
+bindHoldRevButton('btn-win-rev-p1', () => 0);
+bindHoldRevButton('btn-win-rev-p2', () => 1);
+bindHoldRevButton('btn-rev-engine', () => (gameMode === 'single' ? 0 : activeSetupPlayer));
+
+window.addEventListener('keydown', (e) => {
+  if (gameState !== 'menu') return;
+  const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.code === 'KeyW') {
+    e.preventDefault();
+    if (!e.repeat) setLobbyRevState(0, true);
+  } else if (e.code === 'ArrowUp' && gameMode !== 'single') {
+    e.preventDefault();
+    if (!e.repeat) setLobbyRevState(1, true);
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'KeyW') {
+    setLobbyRevState(0, false);
+  } else if (e.code === 'ArrowUp') {
+    setLobbyRevState(1, false);
+  }
+});
+
+window.addEventListener('blur', () => {
+  audio.releaseAllLobbyRevs();
+  document.getElementById('btn-rev-p1')?.classList.remove('revving');
+  document.getElementById('btn-rev-p2')?.classList.remove('revving');
+  document.getElementById('btn-rev-engine')?.classList.remove('revving');
 });
 
 // Showroom Camera Angle Strip + Auto-Spin toggle
@@ -2335,7 +2450,83 @@ document.getElementById('btn-close-profile')?.addEventListener('click', () => {
 document.getElementById('btn-start').addEventListener('click', requestStartFromLobby);
 document.getElementById('btn-resume').addEventListener('click', togglePause);
 document.getElementById('btn-restart').addEventListener('click', startRace);
-document.getElementById('btn-menu').addEventListener('click', goToMenu);
+document.getElementById('btn-menu').addEventListener('click', () => {
+  if (gameState === 'paused' || gameState === 'racing' || gameState === 'countdown') {
+    const ok = window.confirm('Quit the active race and return to the lobby? Your race progress will be lost.');
+    if (!ok) return;
+  }
+  goToMenu();
+});
+
+// Consistent Top-Left BACK Button + Escape Navigation across all overlay screens
+const GLOBAL_BACK_OVERLAY_IDS = [
+  'controls-screen',
+  'compare-screen',
+  'profile-screen',
+  'ps5-modal',
+  'pause-screen',
+  'winner-screen',
+];
+const _globalBackBtn = document.getElementById('btn-global-back');
+
+function getTopOpenOverlayId() {
+  for (const id of GLOBAL_BACK_OVERLAY_IDS) {
+    const el = document.getElementById(id);
+    if (el && !el.classList.contains('hidden')) return id;
+  }
+  return null;
+}
+
+function syncGlobalBackVisibility() {
+  if (!_globalBackBtn) return;
+  const topId = getTopOpenOverlayId();
+  _globalBackBtn.classList.toggle('hidden', !topId);
+}
+
+function handleGlobalBack() {
+  const topId = getTopOpenOverlayId();
+  if (!topId) return false;
+  audio.playUiClick();
+  if (topId === 'controls-screen') {
+    document.getElementById('controls-screen')?.classList.add('hidden');
+  } else if (topId === 'compare-screen') {
+    document.getElementById('compare-screen')?.classList.add('hidden');
+  } else if (topId === 'profile-screen') {
+    document.getElementById('profile-screen')?.classList.add('hidden');
+  } else if (topId === 'ps5-modal') {
+    document.getElementById('ps5-modal')?.classList.add('hidden');
+  } else if (topId === 'pause-screen') {
+    // From Pause/Settings: resume the race (or return to lobby if opened from menu)
+    if (gameState === 'paused') {
+      togglePause();
+    } else {
+      document.getElementById('pause-screen')?.classList.add('hidden');
+    }
+  } else if (topId === 'winner-screen') {
+    goToMenu();
+  }
+  syncGlobalBackVisibility();
+  return true;
+}
+
+_globalBackBtn?.addEventListener('click', handleGlobalBack);
+
+const _overlayObserver = new MutationObserver(syncGlobalBackVisibility);
+GLOBAL_BACK_OVERLAY_IDS.forEach((id) => {
+  const el = document.getElementById(id);
+  if (el) _overlayObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+});
+syncGlobalBackVisibility();
+
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'Escape') return;
+  const topId = getTopOpenOverlayId();
+  if (topId && topId !== 'pause-screen') {
+    e.preventDefault();
+    e.stopPropagation();
+    handleGlobalBack();
+  }
+}, true);
 document.getElementById('btn-play-again').addEventListener('click', () => { stopWinnerFX(); startRace(); });
 document.getElementById('btn-winner-next-track')?.addEventListener('click', () => {
   stopWinnerFX();
@@ -2345,7 +2536,24 @@ document.getElementById('btn-winner-next-track')?.addEventListener('click', () =
   applyTrackAndWeather(nextKey, selectedWeatherMode);
   startRace();
 });
-document.getElementById('btn-winner-menu').addEventListener('click', goToMenu);
+document.getElementById('btn-winner-menu')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  audio.unlock();
+  audio.playUiClick();
+  try {
+    goToMenu();
+  } catch (err) {
+    console.error('goToMenu failed:', err);
+    gameState = 'menu';
+    winnerScreen?.classList.add('hidden');
+    winnerScreen?.classList.remove('stage-only');
+    startScreen?.classList.remove('hidden');
+    hudLayer?.classList.add('hidden');
+    showroom?.setActive?.(true);
+    syncShowroom?.();
+  }
+});
 
 // Post-Race 3D Podium Show-Off Stage controls
 document.querySelectorAll('[data-win-angle]').forEach((btn) => {
@@ -2378,7 +2586,8 @@ document.getElementById('btn-win-rev-all')?.addEventListener('click', () => {
     const c = postRacePodiumCars[i];
     if (c && c.isHuman && c.index < 4) ps5SlotRevTimer[c.index] = 1.15;
     showroom.triggerRev(i);
-    setTimeout(() => audio.playBackfire(i, 0.85), 140 + i * 95);
+    const _cid = (CAR_SPECS[selectedCarIdx[i] % CAR_SPECS.length] || {}).id || '';
+    setTimeout(() => audio.playBackfire(i, 0.88, _cid), 140 + i * 95);
   }
   renderPostRaceStageCards();
 });
@@ -2398,8 +2607,26 @@ document.querySelectorAll('[data-split]').forEach((btn) => {
 document.querySelectorAll('[data-laps]').forEach((btn) => {
   btn.addEventListener('click', () => applyLaps(Number(btn.dataset.laps)));
 });
+let blackpineUnlocked = false;
 document.querySelectorAll('[data-track]').forEach((btn) => {
-  btn.addEventListener('click', () => applyTrackAndWeather(btn.dataset.track, selectedWeatherMode));
+  btn.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiClick();
+    if (btn.dataset.track === 'blackpine') {
+      if (!blackpineUnlocked) {
+        const pin = window.prompt('Enter PIN to unlock Blackpine Hollow:');
+        if (pin !== '1234') {
+          audio.playBeep(220, 0.16, 0.18);
+          hud.showToast('LOCKED MAP', 'Wrong PIN! Blackpine Hollow is locked.');
+          return;
+        }
+        blackpineUnlocked = true;
+      }
+      currentTod = 'night';
+      document.querySelectorAll('[data-tod]').forEach((b) => b.classList.toggle('active', b.dataset.tod === 'night'));
+    }
+    applyTrackAndWeather(btn.dataset.track, selectedWeatherMode);
+  });
 });
 document.querySelectorAll('[data-weather]').forEach((btn) => {
   btn.addEventListener('click', () => applyTrackAndWeather(currentTrackPreset.id, btn.dataset.weather));
@@ -2953,13 +3180,23 @@ function animate(now) {
       }
       if (dirty) renderPostRaceStageCards();
     }
+    audio.updateLobbyRev(dt);
+    if (typeof weatherOverlay !== 'undefined') weatherOverlay.setActive(false);
     showroom.render(dt);
     return;
   }
 
   // Update sky, foliage sway, cheering crowds, road hazards & lake water ripple simulation
   sky.uniforms.uTime.value = elapsed;
-  track.update(elapsed);
+  track.update(elapsed, carPhysics, () => {
+    if (gameState === 'racing' && audio.playForestThunder) {
+      audio.playForestThunder();
+    }
+  });
+  if (currentTrackPreset.id === 'blackpine' && audio.updateForestMotion) {
+    const maxSpd = Math.max(Math.abs(carPhysics[0]?.speed || 0), Math.abs(carPhysics[1]?.speed || 0));
+    audio.updateForestMotion(Math.min(1, maxSpd / 65));
+  }
   const crowdCheerLevel = gameState !== 'paused'
     ? worldExtras.update(dt, elapsed, carPhysics, gameState === 'racing' ? audio : null, crashFX)
     : 0;
@@ -2971,6 +3208,35 @@ function animate(now) {
     const my = (carPhysics[0].y + (carPhysics[1]?.y ?? carPhysics[0].y)) * 0.5;
     const mz = (carPhysics[0].z + (carPhysics[1]?.z ?? carPhysics[0].z)) * 0.5;
     weatherFX.update(dt, elapsed, mx, my, mz);
+    if (typeof weatherOverlay !== 'undefined') {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const nHumans = getHumanCount();
+      const vps = [];
+      if (nHumans <= 1) {
+        vps.push({ x: 0, y: 0, w: vw, h: vh, speed: carPhysics[0]?.speed || 0 });
+      } else if (nHumans === 2) {
+        if (splitLayout === 'horizontal') {
+          vps.push({ x: 0, y: 0, w: vw, h: vh * 0.5, speed: carPhysics[0]?.speed || 0 });
+          vps.push({ x: 0, y: vh * 0.5, w: vw, h: vh * 0.5, speed: carPhysics[1]?.speed || 0 });
+        } else {
+          vps.push({ x: 0, y: 0, w: vw * 0.5, h: vh, speed: carPhysics[0]?.speed || 0 });
+          vps.push({ x: vw * 0.5, y: 0, w: vw * 0.5, h: vh, speed: carPhysics[1]?.speed || 0 });
+        }
+      } else {
+        for (let q = 0; q < nHumans; q++) {
+          const col = q % 2;
+          const row = Math.floor(q / 2);
+          vps.push({ x: col * vw * 0.5, y: row * vh * 0.5, w: vw * 0.5, h: vh * 0.5, speed: carPhysics[q]?.speed || 0 });
+        }
+      }
+      const wOverlayMode = currentTrackPreset.lockNight
+        ? (bpRainActive ? 'rain' : 'wind')
+        : (currentWeatherPreset.id || currentWeatherPreset.particles || 'sunny');
+      weatherOverlay.setMode(wOverlayMode);
+      weatherOverlay.setActive(true);
+      weatherOverlay.update(dt, vps);
+    }
   }
 
   // --- Gameplay State Simulation ---
@@ -3013,6 +3279,8 @@ function animate(now) {
       carPhysics[i].inputThrottle = inp.throttle;
     }
     audio.update(carPhysics, true);
+  } else if (gameState === 'menu') {
+    audio.updateLobbyRev(dt);
   } else if (gameState === 'racing') {
     const simDt = slowMoTimer > 0 ? dt * 0.34 : dt;
     raceTime += simDt;
@@ -3658,7 +3926,8 @@ function handlePS5Action(slot, action) {
     } else {
       audio.unlock();
       audio.playStartup();
-      setTimeout(() => audio.playBackfire(sIdx, 0.95), 220);
+      const _cidS = (CAR_SPECS[selectedCarIdx[sIdx] % CAR_SPECS.length] || {}).id || '';
+      setTimeout(() => audio.playBackfire(sIdx, 0.95, _cidS), 220);
       ps5SlotRevTimer[sIdx] = 1.15;
       showroom.triggerRev(gameState === 'showoff' ? sIdx : (gameMode === 'single' ? 0 : sIdx));
       if (gameState === 'showoff') syncShowoffStage(false);
@@ -3874,7 +4143,10 @@ function initPS5HostUI() {
     audio.playUiClick();
     ps5Modal?.classList.add('hidden');
     ps5ControllerActive = true;
-    showroom.setActive(false);
+    audio.releaseAllLobbyRevs();
+  showroom.setActive(false);
+  bpHeadlightsOn = true;
+  syncBpHeadlightBtn();
     startScreen.classList.add('hidden');
     if (!ps5ControllerUI) {
       ps5ControllerUI = new PS5ControllerUI({
@@ -3963,7 +4235,8 @@ function initPS5HostUI() {
     for (let i = 0; i < 4; i++) {
       ps5SlotRevTimer[i] = 1.15;
       showroom.triggerRev(i);
-      setTimeout(() => audio.playBackfire(i, 0.85), 140 + i * 95);
+      const _soCid = (CAR_SPECS[selectedCarIdx[i] % CAR_SPECS.length] || {}).id || '';
+      setTimeout(() => audio.playBackfire(i, 0.85, _soCid), 140 + i * 95);
     }
     syncShowoffStage(false);
   });
@@ -4014,3 +4287,97 @@ updateKeyHints();
 showroom.render(0.016);
 window.__hideBootLoader?.();
 requestAnimationFrame(animate);
+
+// Admin-only Custom Showroom Interior & Ambient Lighting
+// Special in-race Headlight Switch (ONLY visible on Blackpine Hollow, default ON, hotkey H)
+let bpHeadlightsOn = true;
+const bpLightBtn = document.createElement('button');
+bpLightBtn.id = 'btn-bp-headlights';
+bpLightBtn.type = 'button';
+bpLightBtn.textContent = '💡 LIGHTS ON [H]';
+Object.assign(bpLightBtn.style, {
+  position: 'fixed',
+  top: '16px',
+  left: '50%',
+  transform: 'translateX(-50%)',
+  zIndex: '60',
+  padding: '8px 16px',
+  borderRadius: '999px',
+  border: '1px solid rgba(251, 191, 36, 0.72)',
+  background: 'rgba(18, 22, 28, 0.88)',
+  color: '#fde68a',
+  fontSize: '12px',
+  fontWeight: '800',
+  letterSpacing: '0.08em',
+  cursor: 'pointer',
+  display: 'none',
+  boxShadow: '0 0 18px rgba(245, 158, 11, 0.42)',
+});
+document.body.appendChild(bpLightBtn);
+
+function syncBpHeadlightBtn(forceHide = false) {
+  const show = !forceHide && currentTrackPreset?.id === 'blackpine' && (gameState === 'racing' || gameState === 'countdown');
+  bpLightBtn.style.display = show ? 'inline-flex' : 'none';
+  bpLightBtn.textContent = bpHeadlightsOn ? '💡 LIGHTS ON [H]' : '🌑 LIGHTS OFF [H]';
+  bpLightBtn.style.borderColor = bpHeadlightsOn ? 'rgba(251, 191, 36, 0.78)' : 'rgba(148, 163, 184, 0.4)';
+  bpLightBtn.style.color = bpHeadlightsOn ? '#fde68a' : '#94a3b8';
+  bpLightBtn.style.boxShadow = bpHeadlightsOn ? '0 0 18px rgba(245, 158, 11, 0.45)' : 'none';
+}
+
+function toggleBpHeadlights() {
+  if (currentTrackPreset?.id !== 'blackpine') return;
+  bpHeadlightsOn = !bpHeadlightsOn;
+  audio.playUiClick();
+  carModels.forEach((m) => m.setHeadlightsOn?.(bpHeadlightsOn));
+  syncBpHeadlightBtn();
+}
+
+bpLightBtn.addEventListener('click', toggleBpHeadlights);
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyH' && !e.repeat && currentTrackPreset?.id === 'blackpine' && (gameState === 'racing' || gameState === 'countdown')) {
+    toggleBpHeadlights();
+  }
+});
+
+initAdminShowroomLights(({ presetId, color, brightness }) => {
+  const pr = SHOWROOM_LIGHT_PRESETS.find((x) => x.id === presetId);
+  const keyHex = pr ? pr.key : color;
+  const hemiHex = pr ? pr.hemi : color;
+  const accentHex = pr ? pr.accent : color;
+
+  // Update race scene lights
+  hemiLight.color.set(hemiHex);
+  hemiLight.intensity = brightness * 0.95;
+  fillLight.color.set(keyHex);
+  fillLight.intensity = brightness * 0.65;
+
+  // Update the actual LOBBY SHOWROOM stage lights!
+  if (showroom && showroom.scene) {
+    let idx = 0;
+    showroom.scene.traverse((obj) => {
+      if (!obj.isLight) return;
+      if (obj.isHemisphereLight || obj.isAmbientLight) {
+        obj.color.set(hemiHex);
+        obj.intensity = Math.max(0.25, brightness * 0.9);
+      } else {
+        obj.color.set(idx % 2 === 0 ? keyHex : accentHex);
+        obj.intensity = Math.max(0.35, brightness * (obj.isSpotLight || obj.isPointLight ? 3.2 : 1.65));
+        idx++;
+      }
+    });
+    if (showroom.heroRingMat) {
+      showroom.heroRingMat.color.set(accentHex);
+    }
+    if (showroom.sweepSpotL && showroom.sweepSpotR) {
+      showroom.sweepSpotL.color.set(accentHex);
+      showroom.sweepSpotR.color.set(keyHex);
+      showroom.sweepSpotL.intensity = Math.max(8, brightness * 18.0);
+      showroom.sweepSpotR.intensity = Math.max(8, brightness * 16.0);
+    }
+    // Also tint showroom fog & background slightly so neon/crimson/blue presets glow dramatically
+    if (showroom.scene.fog) showroom.scene.fog.color.set(keyHex).multiplyScalar(0.14);
+    if (showroom.scene.background && showroom.scene.background.isColor) {
+      showroom.scene.background.set(keyHex).multiplyScalar(0.08);
+    }
+  }
+});

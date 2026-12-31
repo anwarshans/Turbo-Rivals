@@ -1771,7 +1771,9 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
       color: 0xfffaf0,
       emissive: 0xfff2d6,
       emissiveIntensity: 0.85,
-      roughness: 0.12,
+      metalness: 0.25,
+      roughness: 0.08,
+      envMapIntensity: 1.5,
     }),
     haloMat: new THREE.MeshStandardMaterial({
       color: 0xff2218,
@@ -1864,7 +1866,7 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
     side: THREE.FrontSide,
     uniforms: {
       uColor: { value: new THREE.Color(0xfff4dc) },
-      uIntensity: { value: 0.14 },
+      uIntensity: { value: 0.048 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -1896,12 +1898,55 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
     `,
   });
   // Rotate -PI/2 so ConeGeometry apex (+y) sits flush at the headlight (z = +2.25) and widens forward!
+  // Slight downward pitch aims volumetric cones toward the road to match the real low-beam cutoff.
   const beamGeo = new THREE.ConeGeometry(1.75, beamLen, 16, 1, true);
   beamGeo.rotateX(-Math.PI / 2);
   for (const side of [-0.62, 0.62]) {
     const beam = new THREE.Mesh(beamGeo, beamShaderMat);
     beam.position.set(side, 0.56, 2.25 + beamLen * 0.5);
+    beam.rotation.x = 0.048;
     beamGroup.add(beam);
+  }
+
+  // Real forward-facing low-beam SpotLights that illuminate the road, kerbs, walls & cars ahead at night
+  // Merged twin-beam spread with high penumbra eliminates any hard rectangle or dark center seam.
+  const headSpotLights = [];
+  for (const side of [-0.62, 0.62]) {
+    const spot = new THREE.SpotLight(0xfff4dc, 0.0, 68, Math.PI * 0.22, 0.72, 1.35);
+    spot.position.set(side, 0.62, 2.22);
+    const target = new THREE.Object3D();
+    target.position.set(side * 0.25, 0.0, 26.0);
+    chassis.add(target);
+    spot.target = target;
+    chassis.add(spot);
+    headSpotLights.push(spot);
+  }
+
+  // Subtle radial xenon lens glint sprites (realistic soft glow at the headlight lens, zero boxy edges)
+  const glintCv = document.createElement('canvas');
+  glintCv.width = 64; glintCv.height = 64;
+  const glintCtx = glintCv.getContext('2d');
+  const glintGrad = glintCtx.createRadialGradient(32, 32, 1, 32, 32, 31);
+  glintGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.95)');
+  glintGrad.addColorStop(0.22, 'rgba(255, 244, 214, 0.62)');
+  glintGrad.addColorStop(0.55, 'rgba(255, 236, 190, 0.16)');
+  glintGrad.addColorStop(1.0, 'rgba(255, 236, 190, 0.0)');
+  glintCtx.fillStyle = glintGrad;
+  glintCtx.fillRect(0, 0, 64, 64);
+  const glintTex = new THREE.CanvasTexture(glintCv);
+  glintTex.colorSpace = THREE.SRGBColorSpace;
+  const glintMat = new THREE.SpriteMaterial({
+    map: glintTex,
+    transparent: true,
+    opacity: 0.72,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  for (const side of [-0.62, 0.62]) {
+    const sp = new THREE.Sprite(glintMat);
+    sp.position.set(side, 0.57, 2.26);
+    sp.scale.set(0.58, 0.42, 1);
+    beamGroup.add(sp);
   }
   // Soft feathered twin-projector ground light pool decal on the asphalt ahead of the bumper
   const poolCv = document.createElement('canvas');
@@ -1931,6 +1976,7 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
   const poolMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 15.5), poolMat);
   poolMesh.rotation.x = -Math.PI / 2;
   poolMesh.position.set(0, 0.055, 9.8);
+  poolMesh.visible = false;
   beamGroup.add(poolMesh);
 
   beamGroup.visible = false;
@@ -2204,6 +2250,9 @@ export function buildCarModel(spec, textures, { csm = null } = {}) {
     mats.headlightMat.emissiveIntensity = on ? 3.2 : 0.85;
     mats.haloMat.emissiveIntensity = on ? 3.1 : 1.55;
     beamGroup.visible = !!on;
+    for (const spot of headSpotLights) {
+      spot.intensity = on ? 125.0 : 0.0;
+    }
   }
 
   function setDriverVisible(visible) {

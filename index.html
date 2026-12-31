@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,8 +16,10 @@
   <title>Turbo Rivals — Motorsport Showroom &amp; 3D Racing</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=54" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css?v=60" />
   <script type="importmap">
     {
       "imports": {
@@ -24,6 +28,7 @@
     }
   </script>
 </head>
+
 <body>
   <canvas id="game-canvas"></canvas>
 
@@ -34,7 +39,8 @@
       <div class="bl-spinner" aria-hidden="true"></div>
       <div class="bl-title">WARMING UP SHOWROOM</div>
       <div class="bl-sub">Loading 3D studio lighting, reflections &amp; 9 supercars...</div>
-      <button id="btn-boot-reload" class="btn-primary hidden" type="button" onclick="location.reload()">RELOAD GAME</button>
+      <button id="btn-boot-reload" class="btn-primary hidden" type="button" onclick="location.reload()">RELOAD
+        GAME</button>
     </div>
   </div>
 
@@ -50,7 +56,8 @@
       <div class="hud-top">
         <div class="hud-cluster">
           <div id="p1-driver-tag" class="driver-tag p1">PLAYER 1 · 911</div>
-          <div class="stat-pill"><span class="stat-label">POS</span><span id="p1-pos" class="stat-val first">1ST</span></div>
+          <div class="stat-pill"><span class="stat-label">POS</span><span id="p1-pos" class="stat-val first">1ST</span>
+          </div>
           <div class="stat-pill"><span class="stat-label">LAP</span><span id="p1-lap" class="stat-val">1/3</span></div>
           <div id="p1-gap" class="gap-chip lead">LEAD</div>
         </div>
@@ -83,7 +90,8 @@
             <svg class="tacho-svg" viewBox="0 0 180 124" aria-hidden="true">
               <path class="tacho-track" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" />
               <path class="tacho-redzone" d="M 131.5 36.2 A 62 62 0 0 1 143.7 113.0" />
-              <path id="p1-rpm-arc" class="tacho-arc p1" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" stroke-dasharray="260" stroke-dashoffset="260" />
+              <path id="p1-rpm-arc" class="tacho-arc p1" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0"
+                stroke-dasharray="260" stroke-dashoffset="260" />
             </svg>
             <div class="tacho-center">
               <div class="gear-pill"><span id="p1-gear">1</span></div>
@@ -94,11 +102,15 @@
           <div class="pod-bars">
             <div class="pod-bar-row">
               <span class="bar-lbl turbo">TURBO</span>
-              <div class="bar-track"><div id="p1-turbo" class="turbo-fill"></div></div>
+              <div class="bar-track">
+                <div id="p1-turbo" class="turbo-fill"></div>
+              </div>
             </div>
             <div class="pod-bar-row">
               <span class="bar-lbl hp">HP</span>
-              <div class="bar-track"><div id="p1-hp" class="hp-fill"></div></div>
+              <div class="bar-track">
+                <div id="p1-hp" class="hp-fill"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -144,7 +156,8 @@
             <svg class="tacho-svg" viewBox="0 0 180 124" aria-hidden="true">
               <path class="tacho-track" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" />
               <path class="tacho-redzone" d="M 131.5 36.2 A 62 62 0 0 1 143.7 113.0" />
-              <path id="p2-rpm-arc" class="tacho-arc p2" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" stroke-dasharray="260" stroke-dashoffset="260" />
+              <path id="p2-rpm-arc" class="tacho-arc p2" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0"
+                stroke-dasharray="260" stroke-dashoffset="260" />
             </svg>
             <div class="tacho-center">
               <div class="gear-pill"><span id="p2-gear">1</span></div>
@@ -155,11 +168,15 @@
           <div class="pod-bars">
             <div class="pod-bar-row">
               <span class="bar-lbl turbo">TURBO</span>
-              <div class="bar-track"><div id="p2-turbo" class="turbo-fill"></div></div>
+              <div class="bar-track">
+                <div id="p2-turbo" class="turbo-fill"></div>
+              </div>
             </div>
             <div class="pod-bar-row">
               <span class="bar-lbl hp">HP</span>
-              <div class="bar-track"><div id="p2-hp" class="hp-fill"></div></div>
+              <div class="bar-track">
+                <div id="p2-hp" class="hp-fill"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -205,7 +222,8 @@
             <svg class="tacho-svg" viewBox="0 0 180 124" aria-hidden="true">
               <path class="tacho-track" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" />
               <path class="tacho-redzone" d="M 131.5 36.2 A 62 62 0 0 1 143.7 113.0" />
-              <path id="p3-rpm-arc" class="tacho-arc p3" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" stroke-dasharray="260" stroke-dashoffset="260" />
+              <path id="p3-rpm-arc" class="tacho-arc p3" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0"
+                stroke-dasharray="260" stroke-dashoffset="260" />
             </svg>
             <div class="tacho-center">
               <div class="gear-pill"><span id="p3-gear">1</span></div>
@@ -216,11 +234,15 @@
           <div class="pod-bars">
             <div class="pod-bar-row">
               <span class="bar-lbl turbo">TURBO</span>
-              <div class="bar-track"><div id="p3-turbo" class="turbo-fill"></div></div>
+              <div class="bar-track">
+                <div id="p3-turbo" class="turbo-fill"></div>
+              </div>
             </div>
             <div class="pod-bar-row">
               <span class="bar-lbl hp">HP</span>
-              <div class="bar-track"><div id="p3-hp" class="hp-fill"></div></div>
+              <div class="bar-track">
+                <div id="p3-hp" class="hp-fill"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -266,7 +288,8 @@
             <svg class="tacho-svg" viewBox="0 0 180 124" aria-hidden="true">
               <path class="tacho-track" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" />
               <path class="tacho-redzone" d="M 131.5 36.2 A 62 62 0 0 1 143.7 113.0" />
-              <path id="p4-rpm-arc" class="tacho-arc p4" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0" stroke-dasharray="260" stroke-dashoffset="260" />
+              <path id="p4-rpm-arc" class="tacho-arc p4" d="M 36.3 113.0 A 62 62 0 1 1 143.7 113.0"
+                stroke-dasharray="260" stroke-dashoffset="260" />
             </svg>
             <div class="tacho-center">
               <div class="gear-pill"><span id="p4-gear">1</span></div>
@@ -277,11 +300,15 @@
           <div class="pod-bars">
             <div class="pod-bar-row">
               <span class="bar-lbl turbo">TURBO</span>
-              <div class="bar-track"><div id="p4-turbo" class="turbo-fill"></div></div>
+              <div class="bar-track">
+                <div id="p4-turbo" class="turbo-fill"></div>
+              </div>
             </div>
             <div class="pod-bar-row">
               <span class="bar-lbl hp">HP</span>
-              <div class="bar-track"><div id="p4-hp" class="hp-fill"></div></div>
+              <div class="bar-track">
+                <div id="p4-hp" class="hp-fill"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -292,7 +319,8 @@
     <button id="fps-badge" class="fps-badge" title="Pause / Settings (P or Esc)">60 FPS · HIGH</button>
     <div id="hud-meta-strip" class="hud-meta-strip">
       <button id="btn-hud-back" class="hud-mini-btn back" type="button" title="Back / Pause (Esc)">&larr; BACK</button>
-      <button id="btn-hud-cam" class="hud-mini-btn" type="button" title="Switch Camera (C)">CAM: <span id="hud-cam-label">CHASE</span></button>
+      <button id="btn-hud-cam" class="hud-mini-btn" type="button" title="Switch Camera (C)">CAM: <span
+          id="hud-cam-label">CHASE</span></button>
       <button id="btn-hud-reset" class="hud-mini-btn" type="button" title="Reset Car to Track (T)">RESET (T)</button>
       <span id="hud-distance" class="hud-dist-pill">0.00 KM</span>
     </div>
@@ -311,7 +339,10 @@
       <div id="ach-toast-sub" class="at-sub">+500 CR</div>
     </div>
     <button id="btn-mobile-pause" class="mobile-pause-btn" aria-label="Pause Race" title="Pause">
-      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+      <svg viewBox="0 0 24 24" fill="currentColor">
+        <rect x="6" y="4" width="4" height="16" rx="1" />
+        <rect x="14" y="4" width="4" height="16" rx="1" />
+      </svg>
     </button>
     <div class="minimap-wrap">
       <canvas id="minimap-canvas" width="156" height="118"></canvas>
@@ -319,7 +350,10 @@
 
     <!-- Dismissible Portrait Orientation Tip -->
     <button id="rotate-banner" class="rotate-banner hidden" type="button" aria-label="Dismiss landscape tip">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+        <rect x="5" y="2" width="14" height="20" rx="2" />
+        <path d="M12 18h.01" />
+      </svg>
       <span>Rotate sideways for best racing view</span>
       <span class="rb-close">×</span>
     </button>
@@ -331,10 +365,16 @@
     <div class="tc-left">
       <div id="steer-zone" class="tc-steer-zone">
         <button id="btn-touch-left" class="tc-pad tc-steer-btn" type="button" aria-label="Steer Left">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
         </button>
         <button id="btn-touch-right" class="tc-pad tc-steer-btn" type="button" aria-label="Steer Right">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M9 18l6-6-6-6" />
+          </svg>
         </button>
       </div>
       <div id="touch-steer-slider" class="tc-slider hidden" aria-label="Steering Slider">
@@ -348,14 +388,20 @@
     <!-- Right Thumb Pedals & Boost Cluster -->
     <div class="tc-right">
       <div class="tc-actions-top">
-        <button id="btn-shift-down" class="tc-pad tc-action shift hidden" type="button" aria-label="Shift Down"><span>-</span></button>
-        <button id="btn-shift-up" class="tc-pad tc-action shift hidden" type="button" aria-label="Shift Up"><span>+</span></button>
+        <button id="btn-shift-down" class="tc-pad tc-action shift hidden" type="button"
+          aria-label="Shift Down"><span>-</span></button>
+        <button id="btn-shift-up" class="tc-pad tc-action shift hidden" type="button"
+          aria-label="Shift Up"><span>+</span></button>
         <button id="btn-touch-turbo" class="tc-pad tc-action turbo" type="button" aria-label="Turbo Boost">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z" />
+          </svg>
           <span>TURBO</span>
         </button>
         <button id="btn-touch-drift" class="tc-pad tc-action drift" type="button" aria-label="Drift Handbrake">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 17c4-2 6-8 10-10s6 0 6 0M4 12c3-1 5-5 8-6"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M4 17c4-2 6-8 10-10s6 0 6 0M4 12c3-1 5-5 8-6" />
+          </svg>
           <span>DRIFT</span>
         </button>
       </div>
@@ -416,33 +462,58 @@
           <button data-mood="neon" title="Neon Cyberpunk">NEON</button>
         </div>
 
-        <button id="btn-rev-engine" class="sr-tool-btn sr-rev-btn" type="button" title="Rev Engine &amp; Exhaust Flames">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c2.5 3.2 4 5.8 4 8.5a4 4 0 1 1-8 0C8 7.8 9.5 5.2 12 2z"/></svg>
+        <button id="btn-rev-p1" class="sr-tool-btn sr-rev-btn sr-rev-p1" type="button"
+          title="Hold or press W to rev Player 1's car">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2c2.5 3.2 4 5.8 4 8.5a4 4 0 1 1-8 0C8 7.8 9.5 5.2 12 2z" />
+          </svg>
+          <span>REV P1 [W]</span>
+        </button>
+
+        <button id="btn-rev-p2" class="sr-tool-btn sr-rev-btn sr-rev-p2 multi-only" type="button"
+          title="Hold or press Arrow Up to rev Player 2's car">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2c2.5 3.2 4 5.8 4 8.5a4 4 0 1 1-8 0C8 7.8 9.5 5.2 12 2z" />
+          </svg>
+          <span>REV P2 [↑]</span>
+        </button>
+
+        <button id="btn-rev-engine" class="sr-tool-btn sr-rev-btn" type="button"
+          title="Hold to Rev Active Car &amp; Exhaust Flames" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2c2.5 3.2 4 5.8 4 8.5a4 4 0 1 1-8 0C8 7.8 9.5 5.2 12 2z" />
+          </svg>
           <span>REV</span>
         </button>
 
         <button id="btn-open-compare" class="sr-tool-btn" type="button" title="Compare Two Cars Side-by-Side">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 18V8M10 18V4M16 18v-7M22 18v-4"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <path d="M4 18V8M10 18V4M16 18v-7M22 18v-4" />
+          </svg>
           <span>COMPARE</span>
         </button>
 
         <button id="btn-lights-toggle" class="sr-tool-btn" title="Toggle Headlights">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 4 10.5c-.6.6-1 1.4-1 2.2V16H9v-.3c0-.8-.4-1.6-1-2.2A6 6 0 0 1 12 3z"/>
+            <path
+              d="M9 18h6M10 21h4M12 3a6 6 0 0 1 4 10.5c-.6.6-1 1.4-1 2.2V16H9v-.3c0-.8-.4-1.6-1-2.2A6 6 0 0 1 12 3z" />
           </svg>
           <span>LIGHTS</span>
         </button>
 
         <button id="btn-controls" class="sr-tool-btn" title="Configure Keyboard Controls">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h2M11 10h2M16 10h2M8 14h8"/>
+            <rect x="2" y="6" width="20" height="12" rx="2" />
+            <path d="M6 10h2M11 10h2M16 10h2M8 14h8" />
           </svg>
           <span>KEYS</span>
         </button>
 
         <button id="btn-sr-settings" class="sr-tool-btn" title="Game Settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
         </button>
 
@@ -452,13 +523,14 @@
 
         <button id="btn-sr-audio" class="sr-tool-btn active" title="Toggle Audio">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
           </svg>
         </button>
 
         <button id="btn-fullscreen" class="sr-tool-btn" title="Fullscreen">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
           </svg>
         </button>
       </div>
@@ -467,11 +539,15 @@
     <!-- Mobile Drawer Toggle Pills (visible only on narrow/mobile screens) -->
     <div class="mobile-drawer-bar sr-interactive">
       <button id="btn-drawer-specs" class="drawer-pill" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 6 .9-4.5 4.4 1 6.2L12 16.5 6.5 19.5l1-6.2L3 8.9 9 8l3-6z"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2l3 6 6 .9-4.5 4.4 1 6.2L12 16.5 6.5 19.5l1-6.2L3 8.9 9 8l3-6z" />
+        </svg>
         <span>SPECS &amp; PAINT</span>
       </button>
       <button id="btn-drawer-setup" class="drawer-pill" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 6h16M4 12h16M4 18h10" />
+        </svg>
         <span>CIRCUIT &amp; SETUP</span>
       </button>
     </div>
@@ -494,10 +570,14 @@
 
         <div class="sr-driver-row">
           <span id="active-driver-accent" class="sr-accent-bar p1"></span>
-          <input id="p1-name-input" class="sr-name-input" type="text" maxlength="14" value="PLAYER 1" aria-label="Player 1 name" />
-          <input id="p2-name-input" class="sr-name-input hidden" type="text" maxlength="14" value="PLAYER 2" aria-label="Player 2 name" />
-          <input id="p3-name-input" class="sr-name-input hidden" type="text" maxlength="14" value="PLAYER 3" aria-label="Player 3 name" />
-          <input id="p4-name-input" class="sr-name-input hidden" type="text" maxlength="14" value="PLAYER 4" aria-label="Player 4 name" />
+          <input id="p1-name-input" class="sr-name-input" type="text" maxlength="14" value="PLAYER 1"
+            aria-label="Player 1 name" />
+          <input id="p2-name-input" class="sr-name-input hidden" type="text" maxlength="14" value="PLAYER 2"
+            aria-label="Player 2 name" />
+          <input id="p3-name-input" class="sr-name-input hidden" type="text" maxlength="14" value="PLAYER 3"
+            aria-label="Player 3 name" />
+          <input id="p4-name-input" class="sr-name-input hidden" type="text" maxlength="14" value="PLAYER 4"
+            aria-label="Player 4 name" />
           <span id="spec-class-badge" class="sr-class-badge">ICON</span>
         </div>
 
@@ -524,22 +604,34 @@
           <div class="sr-perf-bars">
             <div class="perf-row">
               <span>TOP SPEED</span>
-              <div class="perf-track dual"><div id="bar-speed" class="perf-fill" style="width:90%"></div><div id="bar-speed-tuned" class="perf-fill-tuned" style="width:0%"></div></div>
+              <div class="perf-track dual">
+                <div id="bar-speed" class="perf-fill" style="width:90%"></div>
+                <div id="bar-speed-tuned" class="perf-fill-tuned" style="width:0%"></div>
+              </div>
               <strong id="val-speed">324</strong>
             </div>
             <div class="perf-row">
               <span>ACCEL</span>
-              <div class="perf-track dual"><div id="bar-accel" class="perf-fill" style="width:91%"></div><div id="bar-accel-tuned" class="perf-fill-tuned" style="width:0%"></div></div>
+              <div class="perf-track dual">
+                <div id="bar-accel" class="perf-fill" style="width:91%"></div>
+                <div id="bar-accel-tuned" class="perf-fill-tuned" style="width:0%"></div>
+              </div>
               <strong id="val-accel">91</strong>
             </div>
             <div class="perf-row">
               <span>BRAKING</span>
-              <div class="perf-track dual"><div id="bar-braking" class="perf-fill" style="width:86%"></div><div id="bar-braking-tuned" class="perf-fill-tuned" style="width:0%"></div></div>
+              <div class="perf-track dual">
+                <div id="bar-braking" class="perf-fill" style="width:86%"></div>
+                <div id="bar-braking-tuned" class="perf-fill-tuned" style="width:0%"></div>
+              </div>
               <strong id="val-braking">86</strong>
             </div>
             <div class="perf-row">
               <span>HANDLING</span>
-              <div class="perf-track dual"><div id="bar-grip" class="perf-fill" style="width:90%"></div><div id="bar-grip-tuned" class="perf-fill-tuned" style="width:0%"></div></div>
+              <div class="perf-track dual">
+                <div id="bar-grip" class="perf-fill" style="width:90%"></div>
+                <div id="bar-grip-tuned" class="perf-fill-tuned" style="width:0%"></div>
+              </div>
               <strong id="val-grip">90</strong>
             </div>
           </div>
@@ -622,35 +714,67 @@
           <button data-gamemode="freedrive">FREE</button>
         </div>
 
-        <div class="sr-sec-head" style="margin-top:4px;"><span>ENVIRONMENT</span><strong id="track-meta-label">4.6 KM · 14 CORNERS</strong></div>
+        <div class="sr-sec-head" style="margin-top:4px;"><span>ENVIRONMENT</span><strong id="track-meta-label">4.6 KM ·
+            14 CORNERS</strong></div>
         <div id="start-track-btns" class="sr-track-grid">
           <button data-track="coastal" class="active">
-            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M14 42 C10 26 20 12 38 11 C54 10 58 24 72 19 C86 14 92 26 85 38 C77 50 56 44 42 46 C28 48 18 52 14 42 Z" /></svg>
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none">
+              <path
+                d="M14 42 C10 26 20 12 38 11 C54 10 58 24 72 19 C86 14 92 26 85 38 C77 50 56 44 42 46 C28 48 18 52 14 42 Z" />
+            </svg>
             <div class="t-info"><strong>COASTAL</strong><span>LOMBARDY, IT</span></div>
           </button>
           <button data-track="mountain">
-            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M12 46 L26 30 L18 18 L40 10 L52 24 L68 12 L88 20 L78 36 L86 45 L58 42 L44 48 L30 38 Z" /></svg>
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none">
+              <path d="M12 46 L26 30 L18 18 L40 10 L52 24 L68 12 L88 20 L78 36 L86 45 L58 42 L44 48 L30 38 Z" />
+            </svg>
             <div class="t-info"><strong>MOUNTAIN</strong><span>STELVIO ALPS</span></div>
           </button>
           <button data-track="forest">
-            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M15 36 C12 18 28 8 46 14 C60 19 64 8 80 14 C94 20 88 38 74 42 C58 46 50 32 36 44 C26 52 17 48 15 36 Z" /></svg>
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none">
+              <path
+                d="M15 36 C12 18 28 8 46 14 C60 19 64 8 80 14 C94 20 88 38 74 42 C58 46 50 32 36 44 C26 52 17 48 15 36 Z" />
+            </svg>
             <div class="t-info"><strong>FOREST</strong><span>OREGON, USA</span></div>
           </button>
           <button data-track="city">
-            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M14 44 L14 14 L42 14 L42 26 L62 26 L62 12 L88 12 L88 34 L72 34 L72 46 L48 46 L48 38 L28 38 L28 44 Z" /></svg>
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none">
+              <path
+                d="M14 44 L14 14 L42 14 L42 26 L62 26 L62 12 L88 12 L88 34 L72 34 L72 46 L48 46 L48 38 L28 38 L28 44 Z" />
+            </svg>
             <div class="t-info"><strong>CITY</strong><span>SUNSET BAY</span></div>
           </button>
           <button data-track="nightcity">
-            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M18 46 L12 22 L32 10 L56 10 L62 24 L86 16 L88 40 L62 48 L44 36 L26 48 Z" /></svg>
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none">
+              <path d="M18 46 L12 22 L32 10 L56 10 L62 24 L86 16 L88 40 L62 48 L44 36 L26 48 Z" />
+            </svg>
             <div class="t-info"><strong>NEON NIGHT</strong><span>TOKYO, JP</span></div>
           </button>
           <button data-track="desert">
-            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M12 36 C16 14 38 10 52 22 C66 34 74 8 88 18 C96 28 84 48 64 46 C44 44 30 52 12 36 Z" /></svg>
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none">
+              <path d="M12 36 C16 14 38 10 52 22 C66 34 74 8 88 18 C96 28 84 48 64 46 C44 44 30 52 12 36 Z" />
+            </svg>
             <div class="t-info"><strong>DESERT</strong><span>MOAB, USA</span></div>
           </button>
           <button data-track="autobahn" class="track-hero-card">
-            <svg class="track-svg" viewBox="0 0 100 56" fill="none"><path d="M12 18 L88 18 C96 18 96 38 88 38 L12 38 C4 38 4 18 12 18 Z" /></svg>
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none">
+              <path d="M12 18 L88 18 C96 18 96 38 88 38 L12 38 C4 38 4 18 12 18 Z" />
+            </svg>
             <div class="t-info"><strong>HYPER STRAIGHT</strong><span>AUTOBAHN · 2 TURNS · 6.8 KM</span></div>
+          </button>
+          <button data-track="blackpine" class="track-horror-card"
+            title="Race through the haunted forest road after dark.">
+            <svg class="track-svg" viewBox="0 0 100 56" fill="none">
+              <path class="tree-sil" d="M14 52 L19 32 L24 52 Z M78 52 L84 26 L90 52 Z M26 52 L30 38 L34 52 Z" />
+              <path class="road-line"
+                d="M14 42 C10 26 24 12 42 14 C56 16 54 28 68 24 C84 20 90 36 74 44 C58 52 44 38 30 46 Z" />
+            </svg>
+            <div class="t-info">
+              <span class="t-horror-badge">NIGHT HORROR</span>
+              <strong>BLACKPINE HOLLOW</strong>
+              <span>HAUNTED FOREST · 6.8 KM · 15 CORNERS</span>
+              <em class="t-horror-desc">Race through the haunted forest road after dark.</em>
+            </div>
           </button>
         </div>
 
@@ -667,27 +791,42 @@
         <div class="sr-sec-head" style="margin-top:10px;"><span>CONDITIONS</span></div>
         <div id="start-weather-btns" class="sr-weather-row">
           <button data-weather="auto" class="active" title="Dynamic Auto Weather Cycle">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
             <span>AUTO</span>
           </button>
           <button data-weather="sunny" title="Clear &amp; Sunny">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" />
+            </svg>
             <span>SUN</span>
           </button>
           <button data-weather="rain" title="Rain">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 14h11a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 5.5 4 4 0 0 0 6 14z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M6 14h11a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 5.5 4 4 0 0 0 6 14z" />
+              <path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3" />
+            </svg>
             <span>RAIN</span>
           </button>
           <button data-weather="snow" title="Snow">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" />
+            </svg>
             <span>SNOW</span>
           </button>
           <button data-weather="wind" title="High Wind">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7" />
+            </svg>
             <span>WIND</span>
           </button>
           <button data-weather="fog" title="Dense Fog">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10h16M2 14h20M6 18h12"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M4 10h16M2 14h20M6 18h12" />
+            </svg>
             <span>FOG</span>
           </button>
         </div>
@@ -775,15 +914,19 @@
           <div id="setup-summary" class="setup-summary">2P Split · Coastal Road · Sunny · 3 Laps</div>
           <button id="btn-start" class="btn-launch">
             <span>START RACE</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
           </button>
         </div>
       </div>
       <div class="sr-ps5-bar sr-interactive">
         <button id="btn-play-ps5" class="btn-ps5-mode" type="button">
-          <svg class="ps5-pad-svg" viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true">
-            <path d="M7.5 6.5h21a5 5 0 0 1 4.9 4l1.3 6.8a3.2 3.2 0 0 1-5.6 2.7l-3.4-3.7H10.3l-3.4 3.7a3.2 3.2 0 0 1-5.6-2.7l1.3-6.8a5 5 0 0 1 4.9-4z"/>
-            <path d="M9.5 10.5v4M7.5 12.5h4M25.5 11h.01M27.5 13h.01M23.5 13h.01M25.5 15h.01"/>
+          <svg class="ps5-pad-svg" viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.9"
+            stroke-linejoin="round" aria-hidden="true">
+            <path
+              d="M7.5 6.5h21a5 5 0 0 1 4.9 4l1.3 6.8a3.2 3.2 0 0 1-5.6 2.7l-3.4-3.7H10.3l-3.4 3.7a3.2 3.2 0 0 1-5.6-2.7l1.3-6.8a5 5 0 0 1 4.9-4z" />
+            <path d="M9.5 10.5v4M7.5 12.5h4M25.5 11h.01M27.5 13h.01M23.5 13h.01M25.5 15h.01" />
           </svg>
           <span class="ps5-btn-title">PLAY IT AS PS5</span>
           <span id="ps5-btn-badge" class="ps5-btn-badge">LAPTOP / TV SCREEN + PHONE CONTROLLERS</span>
@@ -806,22 +949,31 @@
           <div class="brand-kicker ps5-kicker">DUALSENSE WIRELESS LINK</div>
           <h2 class="modal-title">PLAY IT AS PS5</h2>
         </div>
-        <button id="btn-ps5-modal-close" class="drawer-close ps5-x" type="button" aria-label="Close PS5 modal">×</button>
+        <button id="btn-ps5-modal-close" class="drawer-close ps5-x" type="button"
+          aria-label="Close PS5 modal">×</button>
       </div>
 
       <!-- View 1: Choose Role (Any device can be Host OR Controller) -->
       <div id="ps5-role-view" class="ps5-role-view">
-        <p class="ps5-sub">Turn a laptop, TV, or spare phone into the hosting game screen and drive wirelessly using phones or another laptop keyboard as PS5 controllers.</p>
+        <p class="ps5-sub">Turn a laptop, TV, or spare phone into the hosting game screen and drive wirelessly using
+          phones or another laptop keyboard as PS5 controllers.</p>
         <div class="ps5-role-grid">
           <button id="btn-ps5-choose-host" class="ps5-role-card host" type="button">
             <span id="ps5-rec-host" class="ps5-rec-tag">RECOMMENDED</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="2" y="4" width="20" height="13" rx="2" />
+              <path d="M8 21h8M12 17v4" />
+            </svg>
             <strong>HOST SCREEN</strong>
             <span>Use this screen as the TV / Console display &amp; show QR code</span>
           </button>
           <button id="btn-ps5-choose-controller" class="ps5-role-card ctrl" type="button">
             <span id="ps5-rec-ctrl" class="ps5-rec-tag hidden">RECOMMENDED</span>
-            <svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.5 6.5h21a5 5 0 0 1 4.9 4l1.3 6.8a3.2 3.2 0 0 1-5.6 2.7l-3.4-3.7H10.3l-3.4 3.7a3.2 3.2 0 0 1-5.6-2.7l1.3-6.8a5 5 0 0 1 4.9-4z"/><path d="M9.5 10.5v4M7.5 12.5h4M25.5 11h.01M27.5 13h.01M23.5 13h.01M25.5 15h.01"/></svg>
+            <svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
+              <path
+                d="M7.5 6.5h21a5 5 0 0 1 4.9 4l1.3 6.8a3.2 3.2 0 0 1-5.6 2.7l-3.4-3.7H10.3l-3.4 3.7a3.2 3.2 0 0 1-5.6-2.7l1.3-6.8a5 5 0 0 1 4.9-4z" />
+              <path d="M9.5 10.5v4M7.5 12.5h4M25.5 11h.01M27.5 13h.01M23.5 13h.01M25.5 15h.01" />
+            </svg>
             <strong>PHONE / LAPTOP CONTROLLER</strong>
             <span>Turn this phone or laptop keyboard into a wireless PS5 controller</span>
           </button>
@@ -838,7 +990,8 @@
           <div class="ps5-info-col">
             <div class="ps5-status-row">
               <span id="ps5-host-status" class="ps5-status-chip">CONNECTING...</span>
-              <button id="btn-ps5-host-fs" class="sr-tool-btn" type="button" title="Fullscreen Display">FULLSCREEN</button>
+              <button id="btn-ps5-host-fs" class="sr-tool-btn" type="button"
+                title="Fullscreen Display">FULLSCREEN</button>
             </div>
             <div class="ps5-code-wrap">
               <span class="ps5-code-label">ROOM CODE</span>
@@ -893,7 +1046,8 @@
           </div>
         </div>
         <div class="modal-actions row ps5-host-actions">
-          <button id="btn-ps5-host-showoff" class="btn-secondary ps5-btn-showoff" type="button">🔥 SHOW-OFF STAGE</button>
+          <button id="btn-ps5-host-showoff" class="btn-secondary ps5-btn-showoff" type="button">🔥 SHOW-OFF
+            STAGE</button>
           <button id="btn-ps5-host-garage" class="btn-secondary" type="button">GARAGE / SETUP</button>
           <button id="btn-ps5-host-start" class="btn-primary ps5-btn-blue" type="button">START RACE</button>
           <button id="btn-ps5-host-stop" class="btn-ghost" type="button">STOP HOST</button>
@@ -941,11 +1095,13 @@
         <h2 class="modal-title">PS5 CONTROLLER</h2>
         <div class="ps5-field">
           <label for="ps5-code-input">ROOM CODE</label>
-          <input id="ps5-code-input" class="ps5-code-input" type="text" maxlength="6" placeholder="4829" autocomplete="off" inputmode="text" />
+          <input id="ps5-code-input" class="ps5-code-input" type="text" maxlength="6" placeholder="4829"
+            autocomplete="off" inputmode="text" />
         </div>
         <div class="ps5-field">
           <label for="ps5-ctrl-name">DRIVER NAME</label>
-          <input id="ps5-ctrl-name" class="ps5-text-input" type="text" maxlength="14" value="DRIVER" autocomplete="off" />
+          <input id="ps5-ctrl-name" class="ps5-text-input" type="text" maxlength="14" value="DRIVER"
+            autocomplete="off" />
         </div>
         <div class="ps5-field">
           <label>PLAYER SLOT</label>
@@ -992,10 +1148,16 @@
         <div class="ps5-hand-left">
           <div id="ps5-steer-pad" class="ps5-steer-pad">
             <button id="ps5-btn-left" class="ps5-dpad-btn" type="button" aria-label="Steer Left">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
             </button>
             <button id="ps5-btn-right" class="ps5-dpad-btn" type="button" aria-label="Steer Right">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="M9 18l6-6-6-6" />
+              </svg>
             </button>
           </div>
           <div id="ps5-steer-wheel" class="ps5-steer-wheel hidden" aria-label="Analog Steering">
@@ -1008,9 +1170,9 @@
           <div id="ps5-steer-tilt" class="ps5-steer-tilt hidden" aria-label="Tilt Steering">
             <div id="ps5-tilt-icon" class="ps5-tilt-ring">
               <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3">
-                <circle cx="24" cy="24" r="18"/>
-                <circle cx="24" cy="24" r="5"/>
-                <path d="M6 24h13M29 24h13M24 29v13"/>
+                <circle cx="24" cy="24" r="18" />
+                <circle cx="24" cy="24" r="5" />
+                <path d="M6 24h13M29 24h13M24 29v13" />
               </svg>
             </div>
             <div class="ps5-wheel-hint">TILT PHONE TO STEER</div>
@@ -1065,7 +1227,8 @@
               </div>
               <div class="ps5-tp-dual">
                 <button id="ps5-so-stage" class="ps5-tp-chip" type="button">STAGE</button>
-                <button id="ps5-tp-mode-toggle" class="ps5-tp-chip" type="button"><span id="ps5-tp-mode">2P SPLIT</span></button>
+                <button id="ps5-tp-mode-toggle" class="ps5-tp-chip" type="button"><span id="ps5-tp-mode">2P
+                    SPLIT</span></button>
               </div>
               <button id="ps5-so-ready" class="ps5-ready-main-btn" type="button">TAP WHEN READY</button>
               <div id="ps5-ready-status" class="ps5-ready-status">0/2 READY · HOST STARTS RACE</div>
@@ -1089,8 +1252,16 @@
               </div>
             </div>
             <div class="ps5-tp-bars">
-              <div class="pod-bar-row"><span class="bar-lbl turbo">TURBO</span><div class="bar-track"><div id="ps5-tp-turbo" class="turbo-fill"></div></div></div>
-              <div class="pod-bar-row"><span class="bar-lbl hp">HP</span><div class="bar-track"><div id="ps5-tp-hp" class="hp-fill"></div></div></div>
+              <div class="pod-bar-row"><span class="bar-lbl turbo">TURBO</span>
+                <div class="bar-track">
+                  <div id="ps5-tp-turbo" class="turbo-fill"></div>
+                </div>
+              </div>
+              <div class="pod-bar-row"><span class="bar-lbl hp">HP</span>
+                <div class="bar-track">
+                  <div id="ps5-tp-hp" class="hp-fill"></div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1160,7 +1331,10 @@
           </div>
         </div>
       </div>
-      <div id="ps5-kb-bar" class="ps5-kb-bar">⌨️ LAPTOP KEYS: <b>WASD / ARROWS</b> Drive · <b>SPACE</b> Drift · <b>SHIFT/E</b> Turbo · <b>C/V</b> Cam/Rear · <b>F</b> Rev · <b>L</b> Lights · <b>N</b> Neon · <b>G</b> Paint · <b>ENTER</b> Ready</div>
+      <div id="ps5-kb-bar" class="ps5-kb-bar">⌨️ LAPTOP KEYS: <b>WASD / ARROWS</b> Drive · <b>SPACE</b> Drift ·
+        <b>SHIFT/E</b> Turbo · <b>C/V</b> Cam/Rear · <b>F</b> Rev · <b>L</b> Lights · <b>N</b> Neon · <b>G</b> Paint ·
+        <b>ENTER</b> Ready
+      </div>
     </div>
   </div>
 
@@ -1211,11 +1385,13 @@
         </div>
         <div class="opt-group row-inline">
           <span class="opt-label">STEER SENS</span>
-          <input id="steer-sens-slider" type="range" min="50" max="160" value="100" aria-label="Steering Sensitivity" class="sr-slider" />
+          <input id="steer-sens-slider" type="range" min="50" max="160" value="100" aria-label="Steering Sensitivity"
+            class="sr-slider" />
         </div>
         <div class="opt-group row-inline">
           <span class="opt-label">CAM SENS</span>
-          <input id="cam-sens-slider" type="range" min="30" max="150" value="100" aria-label="Camera Sensitivity" class="sr-slider" />
+          <input id="cam-sens-slider" type="range" min="30" max="150" value="100" aria-label="Camera Sensitivity"
+            class="sr-slider" />
         </div>
 
         <div class="pause-divider"></div>
@@ -1226,23 +1402,28 @@
         </div>
         <div class="opt-group row-inline">
           <span class="opt-label">MASTER VOL</span>
-          <input id="volume-slider" type="range" min="0" max="100" value="68" aria-label="Master Volume" class="sr-slider" />
+          <input id="volume-slider" type="range" min="0" max="100" value="68" aria-label="Master Volume"
+            class="sr-slider" />
         </div>
         <div class="opt-group row-inline">
           <span class="opt-label">ENGINE VOL</span>
-          <input id="vol-engine-slider" type="range" min="0" max="100" value="78" aria-label="Engine Volume" class="sr-slider" />
+          <input id="vol-engine-slider" type="range" min="0" max="100" value="78" aria-label="Engine Volume"
+            class="sr-slider" />
         </div>
         <div class="opt-group row-inline">
           <span class="opt-label">SFX VOL</span>
-          <input id="vol-sfx-slider" type="range" min="0" max="100" value="75" aria-label="SFX Volume" class="sr-slider" />
+          <input id="vol-sfx-slider" type="range" min="0" max="100" value="75" aria-label="SFX Volume"
+            class="sr-slider" />
         </div>
         <div class="opt-group row-inline">
           <span class="opt-label">ENV / RAIN</span>
-          <input id="vol-env-slider" type="range" min="0" max="100" value="65" aria-label="Environment Volume" class="sr-slider" />
+          <input id="vol-env-slider" type="range" min="0" max="100" value="65" aria-label="Environment Volume"
+            class="sr-slider" />
         </div>
         <div class="opt-group row-inline">
           <span class="opt-label">MUSIC VOL</span>
-          <input id="vol-music-slider" type="range" min="0" max="100" value="38" aria-label="Music Volume" class="sr-slider" />
+          <input id="vol-music-slider" type="range" min="0" max="100" value="38" aria-label="Music Volume"
+            class="sr-slider" />
         </div>
 
         <div class="pause-divider"></div>
@@ -1279,13 +1460,13 @@
       </div>
 
       <div class="modal-actions">
-        <button id="btn-resume" class="btn-primary">RESUME</button>
+        <button id="btn-resume" class="btn-primary">RESUME RACE</button>
         <button id="btn-pause-install-app" class="btn-secondary pwa-settings-btn" type="button">INSTALL AS APP</button>
         <div class="modal-actions row">
           <button id="btn-restart" class="btn-secondary">RESTART</button>
           <button id="btn-reset-settings" class="btn-secondary">RESET</button>
         </div>
-        <button id="btn-menu" class="btn-ghost">SHOWROOM MENU</button>
+        <button id="btn-menu" class="btn-ghost">QUIT TO LOBBY</button>
       </div>
     </div>
   </div>
@@ -1335,8 +1516,13 @@
         </div>
         <button id="btn-win-neon" class="sr-tool-btn" type="button">NEON</button>
         <button id="btn-win-lights" class="sr-tool-btn" type="button">💡 LIGHTS</button>
+        <button id="btn-win-rev-p1" class="sr-tool-btn sr-rev-btn sr-rev-p1" type="button"
+          title="Hold to rev Player 1's car">🔥 REV P1</button>
+        <button id="btn-win-rev-p2" class="sr-tool-btn sr-rev-btn sr-rev-p2 multi-only" type="button"
+          title="Hold to rev Player 2's car">🔥 REV P2</button>
         <button id="btn-win-rev-all" class="sr-tool-btn sr-rev-btn" type="button">🔥 REV ALL</button>
-        <button id="btn-winner-toggle-stage" class="btn-primary ps5-btn-blue winner-stage-toggle-btn" type="button">🔥 SHOW-OFF STAGE</button>
+        <button id="btn-winner-toggle-stage" class="btn-primary ps5-btn-blue winner-stage-toggle-btn" type="button">🔥
+          SHOW-OFF STAGE</button>
       </div>
     </header>
 
@@ -1385,9 +1571,11 @@
       <div class="brand-kicker">CAREER RECORD</div>
       <h2 class="modal-title">DRIVER PROFILE</h2>
       <div id="profile-stats-grid" class="profile-stats-grid"></div>
-      <div class="sr-sec-head" style="margin:12px 0 6px;"><span>DAILY CHALLENGES</span><strong id="daily-count-label">0 / 3</strong></div>
+      <div class="sr-sec-head" style="margin:12px 0 6px;"><span>DAILY CHALLENGES</span><strong id="daily-count-label">0
+          / 3</strong></div>
       <div id="daily-challenges-list" class="daily-challenges-list"></div>
-      <div class="sr-sec-head" style="margin:12px 0 6px;"><span>ACHIEVEMENTS</span><strong id="ach-count-label">0 / 8</strong></div>
+      <div class="sr-sec-head" style="margin:12px 0 6px;"><span>ACHIEVEMENTS</span><strong id="ach-count-label">0 /
+          8</strong></div>
       <div id="achievements-list" class="achievements-list"></div>
       <div class="modal-actions" style="margin-top:14px;">
         <button id="btn-close-profile" class="btn-primary">CLOSE</button>
@@ -1412,6 +1600,15 @@
     </div>
   </div>
 
+  <!-- Consistent Top-Left BACK Button (shown on every overlay/modal screen) -->
+  <button id="btn-global-back" class="global-back-btn hidden" type="button" aria-label="Go back">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M15 18l-6-6 6-6" />
+    </svg>
+    <span>BACK</span>
+  </button>
+
   <!-- INSTALL AS WEB APP (PWA) POPUP -->
   <div id="pwa-install-popup" class="pwa-popup hidden" role="dialog" aria-label="Install Turbo Rivals App">
     <button id="btn-pwa-close" class="pwa-close" type="button" aria-label="Close install popup">&times;</button>
@@ -1430,6 +1627,7 @@
     </div>
   </div>
 
-  <script type="module" src="./src/boot.js?v=54"></script>
+  <script type="module" src="./src/boot.js?v=81"></script>
 </body>
+
 </html>

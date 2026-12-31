@@ -62,7 +62,7 @@ if (ps5Code) {
       showBootError(err);
     });
 } else {
-  import('./main.js?v=54').catch((err) => {
+  import('./main.js?v=81').catch((err) => {
     console.error('Turbo Rivals boot failed:', err);
     showBootError(err);
   });

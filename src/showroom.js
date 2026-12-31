@@ -354,6 +354,41 @@ export class ShowroomStage {
     this.fillLight.position.set(0, 2.6, 8.8);
     this.scene.add(this.fillLight);
 
+    // Interactive sweeping overhead showroom spotlights (dynamic paintwork highlights)
+    this.sweepSpotL = new THREE.SpotLight(0x8cc8ff, 18.0, 28, Math.PI * 0.16, 0.72, 1.4);
+    this.sweepSpotL.position.set(-5.5, 6.2, 3.2);
+    this.sweepTargetL = new THREE.Object3D();
+    this.sweepTargetL.position.set(-1.5, 0.6, 0);
+    this.scene.add(this.sweepTargetL);
+    this.sweepSpotL.target = this.sweepTargetL;
+    this.scene.add(this.sweepSpotL);
+
+    this.sweepSpotR = new THREE.SpotLight(0xffb86c, 16.0, 28, Math.PI * 0.16, 0.72, 1.4);
+    this.sweepSpotR.position.set(5.5, 6.2, 3.2);
+    this.sweepTargetR = new THREE.Object3D();
+    this.sweepTargetR.position.set(1.5, 0.6, 0);
+    this.scene.add(this.sweepTargetR);
+    this.sweepSpotR.target = this.sweepTargetR;
+    this.scene.add(this.sweepSpotR);
+
+    // Glowing architectural floor ring around the showroom stage
+    this.heroRingMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const heroRing = new THREE.Mesh(new THREE.RingGeometry(4.95, 5.18, 72), this.heroRingMat);
+    heroRing.rotation.x = -Math.PI / 2;
+    heroRing.position.y = 0.018;
+    this.scene.add(heroRing);
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(7.6, 7.72, 84), this.heroRingMat);
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.y = 0.016;
+    this.scene.add(outerRing);
+
     // Polished dark architectural concrete floor (fast standard shader on mobile GPUs!)
     const floorGeo = new THREE.CircleGeometry(38, this.isMobile ? 40 : 64);
     floorGeo.rotateX(-Math.PI / 2);
@@ -1151,6 +1186,35 @@ export class ShowroomStage {
 
     // Update live showroom exhaust flames, fiery floor blast pools & chassis torque rock FX
     const nowSec = performance.now() * 0.001;
+    // Cinematic drive-in entrance animation when entering the lobby!
+    for (let i = 0; i < this.slots.length; i++) {
+      const slot = this.slots[i];
+      if (!slot || !slot.root) continue;
+      if (slot._driveInProgress === undefined) {
+        slot._driveInProgress = -0.22 * i;
+        slot._baseZ = slot.root.position.z;
+      }
+      if (slot._driveInProgress < 1.0) {
+        slot._driveInProgress = Math.min(1.0, slot._driveInProgress + dt * 0.72);
+        const t = Math.max(0, slot._driveInProgress);
+        const ease = 1 - Math.pow(1 - t, 3); // smooth cubic ease-out braking to stop
+        slot.root.position.z = slot._baseZ - (1 - ease) * 14.0;
+        // Subtle realistic brake nose-dive just before stopping
+        const dive = t > 0.55 && t < 0.99 ? Math.sin(((t - 0.55) / 0.44) * Math.PI) * 0.032 : 0;
+        slot.root.rotation.x = dive;
+      } else {
+        slot.root.position.z = slot._baseZ;
+        slot.root.rotation.x = 0;
+      }
+    }
+    // Animate sweeping showroom accent spotlights & breathing floor ring
+    if (this.sweepTargetL && this.sweepTargetR) {
+      this.sweepTargetL.position.set(-1.8 + Math.sin(nowSec * 0.65) * 1.4, 0.65, Math.cos(nowSec * 0.5) * 1.2);
+      this.sweepTargetR.position.set(1.8 + Math.cos(nowSec * 0.58) * 1.4, 0.65, Math.sin(nowSec * 0.48) * 1.2);
+    }
+    if (this.heroRingMat) {
+      this.heroRingMat.opacity = 0.30 + 0.16 * (0.5 + 0.5 * Math.sin(nowSec * 1.8));
+    }
     for (let i = 0; i < this.slots.length; i++) {
       this.slots[i]?.carModel?.updateShowroomFx?.(dt);
       if (this.slotRevTimers[i] > 0) {

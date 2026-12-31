@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RACE_CONFIG } from './config.js';
 import { createPOMMaterial } from './shaders/pomMaterial.js';
 import { createTranslucentFoliageMaterial } from './shaders/foliage.js';
+import { buildBlackpineForest } from './blackpineForest.js?v=17';
 
 function mulberry32(seed) {
   return function () {
@@ -17,8 +18,9 @@ function mulberry32(seed) {
  * Closed spline with elevation changes, subtle banking, POM asphalt/kerbs/stone walls,
  * sunken reflection lake bowl, grandstands, pit complex, gantry lights, bridges & translucent trees.
  */
-export function buildTrack(scene, textures, { csm = null, quality, layout = 'circuit' } = {}) {
+export function buildTrack(scene, textures, { csm = null, quality, layout = 'circuit', trackId = 'coastal', elevationScale = 1.0 } = {}) {
   const isStraight = layout === 'straight';
+  const isBlackpine = trackId === 'blackpine';
   const halfW = RACE_CONFIG.trackWidth * 0.5;
   const kerbW = RACE_CONFIG.kerbWidth;
   const barrierHalfW = halfW + RACE_CONFIG.shoulderWidth;
@@ -45,6 +47,74 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
         new THREE.Vector3(-445, 3.8, 62),
         new THREE.Vector3(-468, 4.2, 0),
         new THREE.Vector3(-445, 3.8, -62),
+      ]
+    : trackId === 'mountain'
+    ? [
+        new THREE.Vector3(-90, 4.0, -148),
+        new THREE.Vector3(0, 4.0, -150),
+        new THREE.Vector3(110, 6.0, -148),
+        new THREE.Vector3(210, 13.0, -110),
+        new THREE.Vector3(245, 22.0, -20),
+        new THREE.Vector3(165, 27.0, 30),
+        new THREE.Vector3(225, 25.0, 125),
+        new THREE.Vector3(115, 19.0, 195),
+        new THREE.Vector3(10, 12.0, 145),
+        new THREE.Vector3(-95, 15.0, 185),
+        new THREE.Vector3(-210, 11.0, 115),
+        new THREE.Vector3(-235, 8.0, 15),
+        new THREE.Vector3(-165, 6.0, -65),
+        new THREE.Vector3(-200, 4.8, -128),
+      ]
+    : trackId === 'blackpine'
+      ? [
+          new THREE.Vector3(0, 3.0, -268),
+          new THREE.Vector3(152, 4.5, -258),
+          new THREE.Vector3(260, 8.2, -168),
+          new THREE.Vector3(218, 12.8, -42),
+          new THREE.Vector3(294, 10.6, 86),
+          new THREE.Vector3(238, 6.8, 214),
+          new THREE.Vector3(98, 4.6, 270),
+          new THREE.Vector3(-68, 7.6, 248),
+          new THREE.Vector3(-210, 10.4, 182),
+          new THREE.Vector3(-272, 7.8, 44),
+          new THREE.Vector3(-204, 5.0, -84),
+          new THREE.Vector3(-242, 3.6, -204),
+          new THREE.Vector3(-126, 3.0, -270),
+        ]
+    : trackId === 'forest'
+    ? [
+        new THREE.Vector3(-90, 2.8, -148),
+        new THREE.Vector3(0, 2.6, -150),
+        new THREE.Vector3(96, 3.2, -148),
+        new THREE.Vector3(172, 6.5, -100),
+        new THREE.Vector3(135, 9.0, -25),
+        new THREE.Vector3(205, 11.0, 55),
+        new THREE.Vector3(150, 7.5, 150),
+        new THREE.Vector3(45, 5.0, 185),
+        new THREE.Vector3(-45, 4.0, 115),
+        new THREE.Vector3(-135, 6.0, 165),
+        new THREE.Vector3(-215, 7.0, 90),
+        new THREE.Vector3(-180, 4.5, -10),
+        new THREE.Vector3(-220, 3.5, -90),
+        new THREE.Vector3(-155, 2.9, -138),
+      ]
+    : (trackId === 'city' || trackId === 'nightcity')
+    ? [
+        new THREE.Vector3(-100, 2.6, -148),
+        new THREE.Vector3(0, 2.6, -150),
+        new THREE.Vector3(145, 2.6, -150),
+        new THREE.Vector3(188, 2.6, -110),
+        new THREE.Vector3(188, 2.6, -15),
+        new THREE.Vector3(135, 2.6, 20),
+        new THREE.Vector3(190, 2.6, 75),
+        new THREE.Vector3(180, 2.6, 155),
+        new THREE.Vector3(35, 2.6, 162),
+        new THREE.Vector3(-20, 2.6, 108),
+        new THREE.Vector3(-155, 2.6, 128),
+        new THREE.Vector3(-195, 2.6, 40),
+        new THREE.Vector3(-148, 2.6, -32),
+        new THREE.Vector3(-195, 2.6, -98),
+        new THREE.Vector3(-155, 2.6, -142),
       ]
     : [
         new THREE.Vector3(-90, 2.8, -148),   // Start/Finish straight entry
@@ -182,6 +252,7 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   const grooveGeo = buildRibbon(-4.8, 4.8, 0.015, 0.015, 0.06, 1.0, true);
   const grooveMesh = new THREE.Mesh(grooveGeo, grooveMat);
   grooveMesh.receiveShadow = true;
+  grooveMesh.visible = !isBlackpine;
   group.add(grooveMesh);
 
   // Subtle painted racing edge lines (crisp readability at high speed!)
@@ -192,7 +263,7 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
     const lGeo = buildRibbon(off - 0.14, off + 0.14, 0.025, 0.025, 0.1, 1.0, true);
     const lMesh = new THREE.Mesh(lGeo, lineMat);
     lMesh.receiveShadow = true;
-    group.add(lMesh);
+    if (!isBlackpine) group.add(lMesh);
   }
 
   // --- 2. PHOTOSCANNED/PROCEDURAL POM SAWTOOTH KERBS ---
@@ -214,13 +285,13 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
       const km = new THREE.Mesh(kGeoR, kerbMat);
       km.receiveShadow = true;
       km.castShadow = true;
-      group.add(km);
+      if (!isBlackpine) group.add(km);
     } else {
       const kGeoL = buildRibbon(-halfW - kerbW, -halfW, 0.095, 0.035, 0.085, 1.0, true);
       const km = new THREE.Mesh(kGeoL, kerbMat);
       km.receiveShadow = true;
       km.castShadow = true;
-      group.add(km);
+      if (!isBlackpine) group.add(km);
     }
   }
 
@@ -267,16 +338,32 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   const railTopMat = new THREE.MeshStandardMaterial({ color: 0xdce0e5, roughness: 0.42, metalness: 0.65 });
   if (csm) csm.setupMaterial(railTopMat);
 
+  function isNearOtherRoad(pt, stationIdx) {
+    const minDistSq = (halfW + 2.2) * (halfW + 2.2);
+    const guard = Math.max(12, Math.floor(samples * 0.06));
+    for (let j = 0; j < samples; j += 2) {
+      let diff = Math.abs(j - stationIdx);
+      if (diff > samples * 0.5) diff = samples - diff;
+      if (diff < guard) continue;
+      const dx = pt.x - stations[j].pos.x;
+      const dz = pt.z - stations[j].pos.z;
+      if (dx * dx + dz * dz < minDistSq) return true;
+    }
+    return false;
+  }
+
   function buildBarrierWall(side) {
     const pos = [];
     const uvs = [];
     const idx = [];
+    const blocked = [];
     const wallH = 1.25;
     const thick = 0.65;
     let dist = 0;
 
     for (let i = 0; i <= samples; i++) {
-      const st = stations[i % samples];
+      const sIdx = i % samples;
+      const st = stations[sIdx];
       if (i > 0) dist += st.pos.distanceTo(stations[(i - 1) % samples].pos);
       const baseOff = side * barrierHalfW;
       const outOff = side * (barrierHalfW + thick);
@@ -286,11 +373,12 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
       const p2 = st.pos.clone().addScaledVector(st.right, outOff).add(new THREE.Vector3(0, wallH, 0));
       const p3 = st.pos.clone().addScaledVector(st.right, outOff).add(new THREE.Vector3(0, -0.8, 0));
 
+      blocked.push(isNearOtherRoad(p0, sIdx) || isNearOtherRoad(p3, sIdx));
       pos.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z);
       const u = dist * 0.18;
       uvs.push(u, 0, u, 0.55, u, 0.72, u, 1.25);
 
-      if (i < samples) {
+      if (i < samples && !blocked[i] && (i === 0 || !blocked[i - 1])) {
         const b = i * 4;
         for (let f = 0; f < 3; f++) {
           const a0 = b + f;
@@ -644,6 +732,7 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   }
   boulderIM.castShadow = true;
   boulderIM.receiveShadow = true;
+  boulderIM.visible = !isBlackpine;
   group.add(boulderIM);
 
   // --- 6. START/FINISH LINE, GANTRY ARCH, STARTING LIGHTS & GRANDSTANDS ---
@@ -747,7 +836,7 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   poleMastIM.frustumCulled = false;
   poleArmIM.frustumCulled = false;
   poleLampIM.frustumCulled = false;
-  group.add(poleMastIM, poleArmIM, poleLampIM);
+  if (!isBlackpine) group.add(poleMastIM, poleArmIM, poleLampIM);
 
   // Start/Finish Gantry Arch + 5 glowing start lights
   const gantry = new THREE.Group();
@@ -767,7 +856,12 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   beam.castShadow = true;
   gantry.add(beam);
 
-  const mainBannerMat = new THREE.MeshStandardMaterial({ map: textures.bannerMain, roughness: 0.5, metalness: 0.1 });
+  const mainBannerMat = new THREE.MeshStandardMaterial({
+    map: textures.bannerMain,
+    color: isBlackpine ? 0x4b4640 : 0xffffff,
+    roughness: isBlackpine ? 0.92 : 0.5,
+    metalness: 0.1,
+  });
   const bannerF = new THREE.Mesh(new THREE.PlaneGeometry(21, 2.25), mainBannerMat);
   bannerF.position.set(0, 9.6, -0.95);
   bannerF.rotation.y = Math.PI;
@@ -820,7 +914,7 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
     const p2 = new THREE.Mesh(new THREE.PlaneGeometry(20, 1.95), bm);
     p2.position.set(0, 8.6, 0.75);
     br.add(p1, p2);
-    group.add(br);
+    if (!isBlackpine) group.add(br);
   }
 
   // Terraced Grandstands (right/outer side of start straight, facing inward toward the track!)
@@ -879,6 +973,7 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
     fl.position.set(4.5, 17.2, -40 + f * 26 + 1.7);
     standGroup.add(fl);
   }
+  standGroup.visible = !isBlackpine;
   group.add(standGroup);
 
   // Pit Building & Glowing Garage Bays (photoscanned POM architectural plaster + reflective glass control tower!)
@@ -1015,6 +1110,8 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
       pierGroup.add(piling);
     }
   }
+  pitGroup.visible = !isBlackpine;
+  pierGroup.visible = !isBlackpine;
   group.add(pierGroup);
 
   // --- 7. REALISTIC BOTANICAL MEDITERRANEAN TREES (Sunlit Pine/Cypress, Branching Oaks & Shrubs — zero black triple-multiply!) ---
@@ -1125,7 +1222,7 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   cCards.castShadow = true;
   cCards.receiveShadow = true;
   cTrunks.castShadow = true;
-  group.add(cTrunks, cCards);
+  if (!isBlackpine) group.add(cTrunks, cCards);
 
   // Realistic branching Broadleaf Olive/Oak trees (trunk + 3 angled limbs + rich 8-card sunlit leaf crown!)
   const oTrunkGeo = new THREE.CylinderGeometry(0.24, 0.44, 4.2, 8);
@@ -1178,7 +1275,7 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   oLeaves.castShadow = true;
   oLeaves.receiveShadow = true;
   oTrunks.castShadow = true;
-  group.add(oTrunks, oBranches, oLeaves);
+  if (!isBlackpine) group.add(oTrunks, oBranches, oLeaves);
 
   // Low organic Mediterranean shrubs / bushes
   const bCardGeo = new THREE.PlaneGeometry(2.6, 1.9);
@@ -1194,7 +1291,23 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
   });
   bushIM.castShadow = false;
   bushIM.receiveShadow = true;
-  group.add(bushIM);
+  if (!isBlackpine) group.add(bushIM);
+
+  const blackpineCtrl = isBlackpine
+    ? buildBlackpineForest(group, {
+        stations,
+        samples,
+        halfW,
+        barrierHalfW,
+        textures,
+        nearestStationDist,
+        computeTerrainHeight,
+        trunkMat,
+        foliageMaterials,
+        csm,
+        quality,
+      })
+    : null;
 
   // Subtle tire skid mark decal pool
   const maxSkids = 420;
@@ -1435,6 +1548,7 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
     if (tid === 'desert') { midTint = 0xd49d72; farTint = 0xdfb996; }
     else if (tid === 'mountain') { midTint = 0xdbe6f2; farTint = 0xe6eff8; }
     else if (tid === 'forest') { midTint = 0xbfd0bf; farTint = 0xcad8cf; }
+    else if (tid === 'blackpine') { midTint = 0x162426; farTint = 0x0e181c; }
     else if (tid === 'nightcity') { midTint = 0x3e4963; farTint = 0x2c3652; }
     else if (tid === 'city') { midTint = 0xcfc7c8; farTint = 0xd8ccd4; }
     midMountains.mat.color.setHex(midTint);
@@ -1446,20 +1560,27 @@ export function buildTrack(scene, textures, { csm = null, quality, layout = 'cir
 
     const aCol = new THREE.Color(0xc2c8d0);
     if (snow > 0.01) aCol.lerp(new THREE.Color(0xdce6f0), snow * 0.48);
-    asphaltMat.color.copy(aCol);
-    asphaltMat.roughness = THREE.MathUtils.clamp(0.72 - wet * 0.46, 0.22, 0.78);
-    asphaltMat.envMapIntensity = 0.28 + wet * 0.95;
+    if (tid === 'blackpine') {
+      asphaltMat.color.setHex(0x4a3525);
+      asphaltMat.roughness = 0.90;
+      asphaltMat.envMapIntensity = 0.14;
+    } else {
+      asphaltMat.color.copy(aCol);
+      asphaltMat.roughness = THREE.MathUtils.clamp(0.72 - wet * 0.46, 0.22, 0.78);
+      asphaltMat.envMapIntensity = 0.28 + wet * 0.95;
+    }
 
     wetMat.opacity = THREE.MathUtils.clamp(wet * 0.85, 0.08, 0.78);
     wetPuddlesGroup.visible = wet > 0.14;
   }
 
-  function update(time) {
+  function update(time, cars = [], onLightning = null) {
     for (const fm of foliageMaterials) {
       if (fm.userData.foliageUniforms) {
         fm.userData.foliageUniforms.uTime.value = time;
       }
     }
+    if (blackpineCtrl) blackpineCtrl.updateBlackpine(time, cars, onLightning);
   }
 
   return {
