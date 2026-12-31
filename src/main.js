@@ -481,12 +481,13 @@ function detectRecommendedQuality() {
 
     if (isSoftware || !isWebGL2 || cores <= 2 || mem <= 2) return 'potato';
     if (isSmallMobile) {
-      if (/mali-g5|mali-t|adreno.*(50|51|61|62)|powervr|sgx|apple a(9|10|11)/.test(gpuName) || cores <= 4 || mem <= 3) {
+      // Mobile GPUs choke on high DPR + heavy shaders — default to ultra-smooth Low/Potato
+      if (/mali-g5|mali-t|adreno.*(50|51|61|62)|powervr|sgx|apple a(9|10|11)/.test(gpuName) || cores <= 6 || mem <= 4) {
         return 'potato';
       }
       return 'low';
     }
-    if (isTouchDevice) return (cores <= 4 || mem <= 4) ? 'low' : 'medium';
+    if (isTouchDevice) return 'low';
     if (/intel.*(hd|uhd)\s*(400|500|510|520|530|600|605|610|620|630)|radeon.*vega\s*3|geforce\s*mx(110|130)/.test(gpuName)) {
       return 'low';
     }
@@ -1419,6 +1420,11 @@ function requestStartFromLobby() {
 }
 
 function startRace() {
+  clearWinnerCountdown();
+  // Enter true fullscreen on mobile touch devices for edge-to-edge gameplay
+  if (isTouchDevice && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
   const effectiveHumans = activeRaceMode !== 'race' ? 1 : humanPlayers;
   // Enforce All-Ready gate when hosting PS5 wireless controllers
   if (ps5Host && ps5Host.active && (gameState === 'menu' || gameState === 'showoff')) {
@@ -1514,7 +1520,16 @@ function togglePause() {
   }
 }
 
+let winnerCountdownInterval = null;
+function clearWinnerCountdown() {
+  if (winnerCountdownInterval) {
+    clearInterval(winnerCountdownInterval);
+    winnerCountdownInterval = null;
+  }
+}
+
 function goToMenu() {
+  clearWinnerCountdown();
   stopWinnerFX();
   gameState = 'menu';
   for (let i = 0; i < 4; i++) ps5SlotReady[i] = false;
@@ -1833,6 +1848,24 @@ function showWinnerScreen(winIdx) {
 
   winnerScreen.classList.remove('hidden');
   startWinnerFX(winAccent);
+
+  // Auto-return to menu after 12 seconds (clicking ← BACK returns immediately)
+  clearWinnerCountdown();
+  let remaining = 12;
+  const cdEl = document.getElementById('winner-countdown');
+  if (cdEl) cdEl.textContent = String(remaining);
+  winnerCountdownInterval = setInterval(() => {
+    if (gameState !== 'finished') {
+      clearWinnerCountdown();
+      return;
+    }
+    remaining -= 1;
+    if (cdEl) cdEl.textContent = String(Math.max(0, remaining));
+    if (remaining <= 0) {
+      clearWinnerCountdown();
+      goToMenu();
+    }
+  }, 1000);
 
   if (ps5Host && ps5Host.active) {
     for (let i = 0; i < 4; i++) {
